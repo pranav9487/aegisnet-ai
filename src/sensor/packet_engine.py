@@ -240,6 +240,24 @@ class PacketEngine:
         except OSError as exc:
             logger.error("Cannot write alert log %s: %s", ALERT_LOG_PATH, exc)
 
+        # Emit to shared event bus for live UI consumption
+        try:
+            try:
+                from src.events import emit_event
+            except ImportError:
+                import sys
+                from pathlib import Path
+                p = str(Path(__file__).resolve().parent.parent)
+                if p not in sys.path:
+                    sys.path.insert(0, p)
+                try:
+                    from src.events import emit_event
+                except ImportError:
+                    from events import emit_event
+            emit_event("alert", "sensor", alert)
+        except Exception:  # pragma: no cover — best-effort, never break the sensor
+            pass
+
     # ------------------------------------------------------------------ #
     # Packet dispatch                                                      #
     # ------------------------------------------------------------------ #

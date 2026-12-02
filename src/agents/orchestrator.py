@@ -237,6 +237,17 @@ Output JSON only."""
         triage.get("attack_class"),
         triage.get("attacker_mac"),
     )
+
+    # Emit triage event to shared event bus for live UI consumption
+    try:
+        try:
+            from src.events import emit_event
+        except ImportError:
+            from events import emit_event
+        emit_event("triage", "orchestrator", triage)
+    except Exception:  # pragma: no cover — best-effort
+        pass
+
     return state
 
 
@@ -465,6 +476,24 @@ Output ONLY the JSON object."""
         policy.get("policy_id"),
         policy.get("target_attacker_mac"),
     )
+
+    # Emit policy event to shared event bus for live UI consumption
+    # Redact key material before emitting
+    try:
+        try:
+            from src.events import emit_event
+        except ImportError:
+            from events import emit_event
+        safe_policy = dict(policy)
+        if "ipsec_configuration" in safe_policy:
+            ipsec = dict(safe_policy["ipsec_configuration"])
+            if "key_material_hex" in ipsec:
+                ipsec["key_material_hex"] = "***REDACTED***"
+            safe_policy["ipsec_configuration"] = ipsec
+        emit_event("policy", "orchestrator", safe_policy)
+    except Exception:  # pragma: no cover — best-effort
+        pass
+
     return state
 
 

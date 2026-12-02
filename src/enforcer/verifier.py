@@ -266,7 +266,42 @@ class ActiveHealthVerifier:
                 latency_ms=probe_result.latency_ms,
                 theta=0.20,
             )
+
+            # Emit health_check failure event to shared event bus
+            try:
+                try:
+                    from src.events import emit_event
+                except ImportError:
+                    from events import emit_event
+                emit_event("health_check", "verifier", {
+                    "passed": False,
+                    "latency_ms": round(probe_result.latency_ms, 1),
+                    "icmp_ok": probe_result.icmp_ok,
+                    "http_ok": probe_result.http_ok,
+                    "error": probe_result.error,
+                    "rollback_triggered": True,
+                })
+            except Exception:  # pragma: no cover — best-effort
+                pass
+
             return False
 
         logger.info("[VERIFY] Health check PASSED (latency=%.1fms <= 500ms)", probe_result.latency_ms)
+
+        # Emit health_check success event to shared event bus
+        try:
+            try:
+                from src.events import emit_event
+            except ImportError:
+                from events import emit_event
+            emit_event("health_check", "verifier", {
+                "passed": True,
+                "latency_ms": round(probe_result.latency_ms, 1),
+                "icmp_ok": probe_result.icmp_ok,
+                "http_ok": probe_result.http_ok,
+                "rollback_triggered": False,
+            })
+        except Exception:  # pragma: no cover — best-effort
+            pass
+
         return True

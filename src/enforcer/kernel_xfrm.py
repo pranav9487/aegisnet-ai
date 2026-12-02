@@ -193,6 +193,22 @@ class KernelEnforcementEngine:
         self._active_policies[policy_id] = policy
         logger.info("[ENFORCE] Successfully enforced defense policy %s", policy_id)
 
+        # Emit enforcement event to shared event bus for live UI consumption
+        try:
+            try:
+                from src.events import emit_event
+            except ImportError:
+                from events import emit_event
+            emit_event("enforcement", "enforcer", {
+                "policy_id": policy_id,
+                "target_attacker_mac": target_mac,
+                "mac_isolation": True,
+                "ipsec_applied": bool(ipsec_cfg and ipsec_cfg.get("apply_ipsec", False)),
+                "static_arp_fixes": len(static_fixes),
+            })
+        except Exception:  # pragma: no cover — best-effort
+            pass
+
     def _enforce_mac_isolation(self, attacker_mac: str) -> None:
         """Apply L2/L3 hardware MAC isolation without blocking any victim IP."""
         logger.info("[ISOLATE] Enforcing MAC isolation for attacker %s", attacker_mac)
@@ -369,3 +385,13 @@ class KernelEnforcementEngine:
 
         self._active_policies.clear()
         logger.info("[ROLLBACK] Completed atomic rollback")
+
+        # Emit rollback event to shared event bus for live UI consumption
+        try:
+            try:
+                from src.events import emit_event
+            except ImportError:
+                from events import emit_event
+            emit_event("rollback", "enforcer", {"reason": "atomic_rollback_triggered"})
+        except Exception:  # pragma: no cover — best-effort
+            pass
