@@ -27,6 +27,7 @@ REQUIRED_RULE_FIELDS = {
 VALID_ATTACK_CLASSES = {
     "ARP_POISON_MITM",
     "TCP_SESSION_HIJACK",
+    "ROGUE_DHCP_MITM",
     "UDP_FLOOD",
     "BENIGN_SPIKE",
 }
@@ -39,6 +40,7 @@ VALID_REMEDIATIONS = {
 
 VALID_CONDITION_FIELDS = {
     "delta_arp",
+    "rogue_offer_detected",
     "delta_seq",
     "duplicate_acks",
     "payload_entropy",

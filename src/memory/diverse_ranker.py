@@ -40,6 +40,7 @@ PREDICATE_OPERATORS: Dict[str, Callable[[Any, Any], bool]] = {
 # Mapping canonical metric names to potential locations in flat or nested alert dictionaries
 FIELD_PATHS: Dict[str, List[Tuple[str, ...]]] = {
     "delta_arp": [("delta_arp",), ("layer2_state", "delta_arp")],
+    "rogue_offer_detected": [("rogue_offer_detected",), ("dhcp_state", "rogue_offer_detected")],
     "delta_seq": [("delta_seq",), ("layer4_state", "delta_seq")],
     "duplicate_acks": [("duplicate_acks",), ("layer4_state", "duplicate_acks")],
     "payload_entropy": [

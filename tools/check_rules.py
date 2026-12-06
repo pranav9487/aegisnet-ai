@@ -7,17 +7,20 @@ RULE_DIR = os.path.expanduser("~/aegisnet-ai/data/raw_rules")
 REQUIRED = {"rule_id", "attack_class", "behavior_summary", "symbolic_conditions",
             "forbidden_actions", "mandated_remediation", "confidence_rating"}
 FIELDS = {"delta_arp": (0, 1), "delta_seq": (0, 100000),
-          "duplicate_acks": (0, 20), "payload_entropy": (0.0, 8.0)}
+          "duplicate_acks": (0, 20), "payload_entropy": (0.0, 8.0),
+          "rogue_offer_detected": (False, True)}
 OPS = {"==": operator.eq, "!=": operator.ne, ">": operator.gt,
        ">=": operator.ge, "<": operator.lt, "<=": operator.le}
 REMEDIATIONS = {"ISOLATE_MAC_THEN_IPSEC", "MONITOR_ONLY", "RATE_LIMIT"}
 CLASS_RANGES = {"ARP_POISON_MITM": (12, 15), "TCP_SESSION_HIJACK": (12, 15),
-                "UDP_FLOOD": (8, 10), "BENIGN_SPIKE": (10, 12)}
+                "UDP_FLOOD": (8, 10), "BENIGN_SPIKE": (10, 12),
+                "ROGUE_DHCP_MITM": (4, 6)}
 
 # Sample grid of possible sensor states (covers the thresholds used in the roadmap)
 GRID = [dict(delta_arp=a, delta_seq=s, duplicate_acks=d, payload_entropy=h)
         for a, s, d, h in itertools.product(
             [0, 1], [0, 500, 1460, 2000, 50000], [0, 2, 3, 5], [3.5, 5.0, 7.0, 7.8])]
+GRID.extend({"rogue_offer_detected": value} for value in FIELDS["rogue_offer_detected"])
 
 errors, warnings = [], []
 
@@ -55,6 +58,12 @@ for path in sorted(glob.glob(os.path.join(RULE_DIR, "*.json"))):
             errors.append(f"{name}: unknown op {c.get('op')}")
         if c.get("field") == "delta_arp" and c.get("value") not in (0, 1):
             errors.append(f"{name}: delta_arp value must be 0 or 1")
+
+    if r["attack_class"] == "ROGUE_DHCP_MITM":
+        if r["symbolic_conditions"] != [{"field": "rogue_offer_detected", "op": "==", "value": True}]:
+            errors.append(f"{name}: ROGUE_DHCP_MITM must match rogue_offer_detected == true")
+        if r["mandated_remediation"] != "MONITOR_ONLY":
+            errors.append(f"{name}: ROGUE_DHCP_MITM must use MONITOR_ONLY")
 
     if r["attack_class"] == "BENIGN_SPIKE" and r["mandated_remediation"] != "MONITOR_ONLY":
         errors.append(f"{name}: BENIGN_SPIKE must use MONITOR_ONLY")

@@ -41,6 +41,10 @@ from typing import Any, Dict, Optional, Tuple
 
 IFACE: str = os.environ.get("AEGIS_INTERFACE", "eth0")
 ALERT_LOG_PATH: str = "/tmp/sensor_alerts.log"
+TRUSTED_DHCP_SERVER_MAC = "02:42:ac:1c:00:01"
+DHCP_OFFER_WINDOW_SECONDS = 30
+MAX_DHCP_TRANSACTIONS = 1024
+DHCP_OFFER_OPTIONS = {"server_id", "subnet_mask", "router", "name_server"}
 
 # Entropy threshold: a jump >= 40% above the stream's running baseline triggers
 # an ENTROPY_SPIKE alert (AGENTS.md §8 discrepancy 6).
@@ -207,6 +211,7 @@ class PacketEngine:
     Maintains:
       - arp_table       : {ip → mac}  — last-known good binding
       - tcp_streams     : {flow_key → StreamState}
+      - _dhcp_offers   : recent offers keyed by transaction and client address
       - _alert_callback : callable(alert_dict) — injected for testability
     """
 
@@ -216,12 +221,17 @@ class PacketEngine:
         entropy_spike_threshold_pct: float = ENTROPY_SPIKE_THRESHOLD_PCT,
         seq_drift_threshold: int = SEQ_DRIFT_THRESHOLD,
         dup_ack_threshold: int = DUP_ACK_THRESHOLD,
+        trusted_dhcp_server_mac: str = TRUSTED_DHCP_SERVER_MAC,
     ) -> None:
         self.arp_table: Dict[str, str] = {}
         self.tcp_streams: Dict[Any, "_StreamState"] = {}
         self.entropy_spike_threshold_pct = entropy_spike_threshold_pct
         self.seq_drift_threshold = seq_drift_threshold
         self.dup_ack_threshold = dup_ack_threshold
+        self.trusted_dhcp_server_mac = trusted_dhcp_server_mac.lower()
+        self._dhcp_offers: collections.OrderedDict[
+            Tuple[int, bytes], Tuple[float, str, str, Dict[str, tuple]]
+        ] = collections.OrderedDict()
         # Default callback: write JSON line to the alert log file
         self._alert_callback = alert_callback or self._default_alert_callback
 
@@ -270,15 +280,84 @@ class PacketEngine:
         caught and logged so the sniff loop stays alive.
         """
         try:
-            from scapy.layers.l2 import ARP
+            from scapy.layers.l2 import ARP, Ether
             from scapy.layers.inet import IP, TCP
+            from scapy.layers.dhcp import BOOTP, DHCP
 
             if pkt.haslayer(ARP):
                 self._handle_arp(pkt)
             elif pkt.haslayer(IP) and pkt.haslayer(TCP):
                 self._handle_tcp(pkt)
+            elif all(pkt.haslayer(layer) for layer in (Ether, IP, BOOTP, DHCP)):
+                self._handle_dhcp_offer(pkt)
         except Exception as exc:  # pragma: no cover
             logger.error("process_packet error: %s", exc)
+
+    def _handle_dhcp_offer(self, pkt: Any) -> None:
+        """Check the source and lease configuration of a received DHCP offer."""
+        from scapy.layers.dhcp import BOOTP, DHCP
+        from scapy.layers.inet import IP, UDP
+        from scapy.layers.l2 import Ether
+
+        ip = pkt[IP]
+        udp = ip.payload
+        bootp = pkt[BOOTP]
+        if not isinstance(udp, UDP) or (udp.sport, udp.dport) != (67, 68):
+            return
+        if bootp.op != 2 or bootp.htype != 1 or bootp.hlen != 6:
+            return
+
+        options = {
+            option[0]: option[1:]
+            for option in pkt[DHCP].options
+            if isinstance(option, tuple) and len(option) >= 2
+        }
+        if options.get("message-type") not in ((2,), ("offer",)):
+            return
+
+        server_mac = pkt[Ether].src.lower()
+        rogue_offer = server_mac != self.trusted_dhcp_server_mac
+        transaction = (bootp.xid, bootp.chaddr[:bootp.hlen])
+        lease_options = {name: options[name] for name in DHCP_OFFER_OPTIONS if name in options}
+        offer = (server_mac, bootp.yiaddr, lease_options)
+        now = time.monotonic()
+        previous = self._dhcp_offers.pop(transaction, None)
+        conflicting_offers = (
+            previous is not None
+            and now - previous[0] <= DHCP_OFFER_WINDOW_SECONDS
+            and previous[1:] != offer
+        )
+        self._dhcp_offers[transaction] = (now, *offer)
+        if len(self._dhcp_offers) > MAX_DHCP_TRANSACTIONS:
+            self._dhcp_offers.popitem(last=False)
+        if not rogue_offer and not conflicting_offers:
+            return
+
+        alert = build_alert(
+            engine="DHCP_INVARIANT",
+            severity="HIGH",
+            observed_mac=server_mac,
+            expected_mac=self.trusted_dhcp_server_mac,
+            claimed_ip=bootp.yiaddr,
+            delta_arp=0,
+            protocol="UDP",
+            delta_seq=0,
+            duplicate_acks=0,
+            shannon_entropy=0.0,
+            entropy_delta_pct=0.0,
+        )
+        dhcp_state = {
+            "offer_server_mac": server_mac,
+            "trusted_dhcp_server_mac": self.trusted_dhcp_server_mac,
+            "rogue_offer_detected": rogue_offer,
+        }
+        if conflicting_offers:
+            dhcp_state["conflicting_offers"] = True
+        alert["dhcp_state"] = dhcp_state
+        alert["layer4_state"].update(
+            src_ip=ip.src, dst_ip=ip.dst, src_port=udp.sport, dst_port=udp.dport,
+        )
+        self._alert_callback(alert)
 
     # ------------------------------------------------------------------ #
     # ARP invariant detection                                              #
@@ -538,7 +617,7 @@ def start_sniffing(engine: PacketEngine, iface: str = IFACE) -> None:
         iface=iface,
         prn=engine.process_packet,
         store=False,       # do not accumulate packets in memory
-        filter="arp or tcp",
+        filter="arp or tcp or (udp and src port 67 and dst port 68)",
     )
 
 

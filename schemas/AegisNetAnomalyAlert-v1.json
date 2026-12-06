@@ -26,7 +26,7 @@
     },
     "detection_engine": {
       "type": "string",
-      "enum": ["ARP_INVARIANT", "TCP_SEQUENCE_DRIFT", "ENTROPY_SPIKE", "DUPLICATE_ACK"],
+      "enum": ["ARP_INVARIANT", "TCP_SEQUENCE_DRIFT", "ENTROPY_SPIKE", "DUPLICATE_ACK", "DHCP_INVARIANT"],
       "description": "Which invariant triggered this alert"
     },
     "severity": {
@@ -56,6 +56,21 @@
           "description": "1 if MAC binding changed (anomaly), 0 if stable"
         }
       },
+      "additionalProperties": false
+    },
+    "dhcp_state": {
+      "type": "object",
+      "required": ["offer_server_mac", "trusted_dhcp_server_mac", "rogue_offer_detected"],
+      "properties": {
+        "offer_server_mac": { "type": "string", "pattern": "^([0-9a-f]{2}:){5}[0-9a-f]{2}$" },
+        "trusted_dhcp_server_mac": { "type": "string", "pattern": "^([0-9a-f]{2}:){5}[0-9a-f]{2}$" },
+        "rogue_offer_detected": { "type": "boolean" },
+        "conflicting_offers": { "type": "boolean", "const": true }
+      },
+      "anyOf": [
+        { "properties": { "rogue_offer_detected": { "const": true } } },
+        { "required": ["conflicting_offers"] }
+      ],
       "additionalProperties": false
     },
     "layer4_state": {
@@ -101,5 +116,11 @@
       "additionalProperties": false
     }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "detection_engine": { "const": "DHCP_INVARIANT" } } },
+      "then": { "required": ["dhcp_state"] }
+    }
+  ],
   "additionalProperties": false
 }

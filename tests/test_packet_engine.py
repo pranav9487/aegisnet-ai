@@ -18,6 +18,7 @@ Expected by ROADMAP Test 1.3:
 import json
 import sys
 import os
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +36,77 @@ from src.sensor.packet_engine import (
     ENTROPY_SPIKE_THRESHOLD_PCT,
     SEQ_DRIFT_THRESHOLD,
 )
+
+
+def test_rogue_dhcp_detection(monkeypatch):
+    """Feed decoded offer records into the passive sensor without network I/O."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from jsonschema import Draft7Validator
+    from scapy.layers.dhcp import BOOTP, DHCP
+    from scapy.layers.inet import IP, UDP
+    from scapy.layers.l2 import Ether
+
+    from src.sensor import packet_engine
+
+    alerts = []
+    engine = PacketEngine(alert_callback=alerts.append)
+    trusted_mac = engine.trusted_dhcp_server_mac
+    other_mac = "02:00:00:00:00:42"
+    client = bytes.fromhex("020000000010")
+    time_now = 10.0
+    monkeypatch.setattr(packet_engine, "time", SimpleNamespace(monotonic=lambda: time_now))
+
+    def observe(source_mac=trusted_mac, *, xid=5, client_address=client, msg_type=2,
+                router="192.0.2.1"):
+        layers = {
+            Ether: SimpleNamespace(src=source_mac),
+            IP: SimpleNamespace(
+                src="192.0.2.1", dst="255.255.255.255", payload=UDP(sport=67, dport=68),
+            ),
+            BOOTP: SimpleNamespace(
+                op=2, htype=1, hlen=6, xid=xid, chaddr=client_address, yiaddr="192.0.2.10",
+            ),
+            DHCP: SimpleNamespace(options=[("message-type", msg_type), ("router", router)]),
+        }
+        packet = MagicMock()
+        packet.haslayer.side_effect = layers.__contains__
+        packet.__getitem__.side_effect = layers.__getitem__
+        engine.process_packet(packet)
+
+    observe()
+    observe()
+    observe(other_mac, msg_type=5)
+    observe(client_address=bytes.fromhex("020000000011"), router="192.0.2.2")
+    assert not alerts
+
+    observe(other_mac.upper(), xid=6)
+    assert alerts[-1]["detection_engine"] == "DHCP_INVARIANT"
+    assert alerts[-1]["dhcp_state"] == {
+        "offer_server_mac": other_mac,
+        "trusted_dhcp_server_mac": trusted_mac,
+        "rogue_offer_detected": True,
+    }
+
+    observe(router="192.0.2.2")
+    assert alerts[-1]["dhcp_state"] == {
+        "offer_server_mac": trusted_mac,
+        "trusted_dhcp_server_mac": trusted_mac,
+        "rogue_offer_detected": False,
+        "conflicting_offers": True,
+    }
+    assert len(alerts) == 2
+
+    time_now += packet_engine.DHCP_OFFER_WINDOW_SECONDS + 1
+    observe()
+    assert len(alerts) == 2
+
+    schema_path = Path(__file__).resolve().parents[1] / "schemas/AegisNetAnomalyAlert-v1.json"
+    schema = json.loads(schema_path.read_text())
+    validator = Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER)
+    for alert in alerts:
+        validator.validate(alert)
 
 
 # ---------------------------------------------------------------------------

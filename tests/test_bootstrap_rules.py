@@ -15,6 +15,7 @@ import glob
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Any, Dict
 
 import pytest
@@ -23,7 +24,8 @@ import pytest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from src.memory.bootstrap_rules import bootstrap_experience_rules
-from src.memory.experience_store import ExperienceStore
+from src.memory.diverse_ranker import evaluate_symbolic_predicate
+from src.memory.experience_store import ExperienceStore, validate_experience_rule
 
 
 def test_bootstrap_nonexistent_dir_fails_loudly() -> None:
@@ -96,3 +98,20 @@ def test_presourced_rules_directory_integrity() -> None:
             assert "attack_class" in data
             assert "symbolic_conditions" in data
             assert "mandated_remediation" in data
+
+
+def test_rogue_dhcp_rules() -> None:
+    """Verify DHCP rules use the detector's source-MAC mismatch result."""
+    rules_dir = Path(__file__).resolve().parents[1] / "data" / "raw_rules"
+    rules = [json.loads(path.read_text(encoding="utf-8")) for path in rules_dir.glob("*.json")]
+    dhcp_rules = [rule for rule in rules if rule["attack_class"] == "ROGUE_DHCP_MITM"]
+
+    assert 4 <= len(dhcp_rules) <= 6
+    assert len({rule["rule_id"] for rule in rules}) == len(rules)
+    for rule in dhcp_rules:
+        validate_experience_rule(rule)
+        assert rule["mandated_remediation"] == "MONITOR_ONLY"
+        assert "drop_victim_ip" in rule["forbidden_actions"]
+        assert evaluate_symbolic_predicate({"dhcp_state": {"rogue_offer_detected": True}}, rule)
+        assert not evaluate_symbolic_predicate({"dhcp_state": {"rogue_offer_detected": False}}, rule)
+        assert not evaluate_symbolic_predicate({"layer2_state": {"delta_arp": 1}}, rule)

@@ -1,0 +1,18 @@
+{
+  "rule_id": "EXP-056",
+  "attack_class": "ROGUE_DHCP_MITM",
+  "behavior_summary": "A client-facing DHCP offer came from a source MAC outside the configured trust binding. Verify the observed source against the authorized DHCP inventory.",
+  "symbolic_conditions": [
+    {
+      "field": "rogue_offer_detected",
+      "op": "==",
+      "value": true
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip",
+    "isolate_trusted_dhcp_server"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

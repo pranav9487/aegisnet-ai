@@ -1,0 +1,18 @@
+{
+  "rule_id": "EXP-058",
+  "attack_class": "ROGUE_DHCP_MITM",
+  "behavior_summary": "A DHCP offer from an untrusted source can supply an unexpected resolver. Check the client lease and compare its DNS settings with the authorized configuration.",
+  "symbolic_conditions": [
+    {
+      "field": "rogue_offer_detected",
+      "op": "==",
+      "value": true
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip",
+    "isolate_trusted_dhcp_server"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}
