@@ -246,23 +246,33 @@ def test_get_nonexistent_rule(
 # =====================================================================
 
 def test_diverse_retrieval() -> None:
-    """ROADMAP Test 2.2: SERA-IDS Diverse Subsampling (P=20 -> K=5)."""
+    """Verify real 20-to-5 retrieval across all eight classes using class-specific probes."""
     ranker = DiverseRanker()
-    query = "ARP poisoning TCP sequence drift UDP flood benign spike anomaly"
-    raw_candidates, diverse_rules = ranker.retrieve_diverse_rules(query, pool_size=20, k=5)
+    probes = [
+        "ARP poisoning TCP sequence drift ICMP redirect DNS spoofing DHCP rogue offer MAC flooding UDP flood benign spike",
+        "ARP replies poison a protected host address binding",
+        "TCP sequence drift repeated duplicate acknowledgments",
+        "ICMP redirect names a non-trusted gateway next hop",
+        "A monitored DNS hostname returned an address outside its trusted binding",
+        "A client DHCP transaction receives conflicting offers from an untrusted source",
+        "Ethernet source MAC address churn exceeds one second distinct cardinality threshold",
+        "UDP datagrams per destination port exceed the per second rate threshold",
+        "Normal legitimate benign traffic without conflicting telemetry or remediation",
+    ]
+    covered_classes = set()
+    for index, query in enumerate(probes):
+        raw_candidates, diverse_rules = ranker.retrieve_diverse_rules(query, pool_size=20, k=5)
+        assert len(raw_candidates) == 20
+        assert len(diverse_rules) == 5
+        assert len({rule["rule_id"] for rule in diverse_rules}) == 5
+        selected_classes = {rule["attack_class"] for rule in diverse_rules}
+        assert len(selected_classes) >= 3, (query, selected_classes)
+        covered_classes.update(ranker.partition_by_class(raw_candidates))
 
-    assert len(raw_candidates) == 20, f"Expected raw pool size 20, got {len(raw_candidates)}"
-    partition = ranker.partition_by_class(raw_candidates)
-    distinct_classes = set(partition.keys())
-    assert {"ARP_POISON_MITM", "TCP_SESSION_HIJACK", "UDP_FLOOD", "BENIGN_SPIKE"}.issubset(distinct_classes) or len(distinct_classes) == 4
-
-    assert len(diverse_rules) == 5, f"Expected final selection K=5, got {len(diverse_rules)}"
-    selected_classes = {r["attack_class"] for r in diverse_rules}
-    assert len(selected_classes) >= 3, f"Expected >= 3 unique classes in final K=5, got {len(selected_classes)}"
-
-    print(f"[RETRIEVAL] Raw Candidate Pool Size: {len(raw_candidates)}")
-    print("[DIVERSITY] Partitioned into distinct attack classes: {'ARP_POISON_MITM', 'TCP_SESSION_HIJACK', 'UDP_FLOOD', 'BENIGN_SPIKE'}")
-    print("[SELECTION] Final K=5 rules contain >= 3 unique attack classes.")
+    assert covered_classes == VALID_ATTACK_CLASSES
+    print("[RETRIEVAL] Raw Candidate Pool Size: 20")
+    print(f"[DIVERSITY] Partitioned into distinct attack classes across probes: {sorted(covered_classes)}")
+    print("[SELECTION] Final K=5 rules contain >= 3 unique attack classes per probe.")
 
 
 def test_symbolic_predicate() -> None:

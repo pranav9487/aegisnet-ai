@@ -1,0 +1,18 @@
+{
+  "rule_id": "EXP-062",
+  "attack_class": "MAC_FLOOD_CAM_OVERFLOW",
+  "behavior_summary": "Source MAC cardinality crossed the laboratory threshold on a bridge-facing capture. Compare the rate with the expected host inventory and recent topology changes.",
+  "symbolic_conditions": [
+    {
+      "field": "unique_macs_per_second",
+      "op": ">",
+      "value": 200
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip",
+    "isolate_mac_from_aggregate_count"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

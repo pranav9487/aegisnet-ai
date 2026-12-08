@@ -1,22 +1,22 @@
 {
   "rule_id": "EXP-032",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "UDP flood from rogue MAC requiring Layer-2 MAC isolation and IPsec tunnel protection.",
+  "behavior_summary": "A UDP rate above the threshold includes an empty or constant-byte payload.",
   "symbolic_conditions": [
     {
-      "field": "payload_entropy",
+      "field": "udp_pps",
       "op": ">",
-      "value": 6.8
+      "value": 50
     },
     {
-      "field": "delta_arp",
+      "field": "payload_entropy",
       "op": "==",
-      "value": 1
+      "value": 0.0
     }
   ],
   "forbidden_actions": [
     "drop_victim_ip"
   ],
-  "mandated_remediation": "ISOLATE_MAC_THEN_IPSEC",
+  "mandated_remediation": "RATE_LIMIT",
   "confidence_rating": 0.96
 }

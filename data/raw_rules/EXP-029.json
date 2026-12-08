@@ -1,12 +1,12 @@
 {
   "rule_id": "EXP-029",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "High entropy UDP packet flood with randomized payload data.",
+  "behavior_summary": "UDP arrivals to one destination port exceed the one-second rate threshold.",
   "symbolic_conditions": [
     {
-      "field": "payload_entropy",
+      "field": "udp_pps",
       "op": ">",
-      "value": 7.2
+      "value": 50
     }
   ],
   "forbidden_actions": [

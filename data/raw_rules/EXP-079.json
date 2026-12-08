@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-079",
+  "attack_class": "BENIGN_SPIKE",
+  "behavior_summary": "The monitored DNS binding agrees with the sole observed response.",
+  "symbolic_conditions": [
+    {
+      "field": "dns_answer_mismatch",
+      "op": "==",
+      "value": false
+    },
+    {
+      "field": "duplicate_response_ids",
+      "op": "==",
+      "value": 1
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

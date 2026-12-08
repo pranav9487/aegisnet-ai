@@ -1,0 +1,15 @@
+{
+  "rule_id": "EXP-053",
+  "attack_class": "ICMP_REDIRECT_POISON",
+  "behavior_summary": "ICMP Redirect alerts for distinct destination routes name the same unexpected next hop.",
+  "symbolic_conditions": [
+    {
+      "field": "delta_icmp",
+      "op": "==",
+      "value": 1
+    }
+  ],
+  "forbidden_actions": ["drop_victim_ip"],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

@@ -1,0 +1,15 @@
+{
+  "rule_id": "EXP-054",
+  "attack_class": "ICMP_REDIRECT_POISON",
+  "behavior_summary": "Separate ICMP Redirect alerts name different next hops, each outside the trusted routing baseline.",
+  "symbolic_conditions": [
+    {
+      "field": "delta_icmp",
+      "op": "==",
+      "value": 1
+    }
+  ],
+  "forbidden_actions": ["drop_victim_ip"],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

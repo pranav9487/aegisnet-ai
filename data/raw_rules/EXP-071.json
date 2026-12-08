@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-071",
+  "attack_class": "MAC_FLOOD_CAM_OVERFLOW",
+  "behavior_summary": "The source MAC rate is just above the lab threshold. Look for expected inventory changes.",
+  "symbolic_conditions": [
+    {
+      "field": "unique_macs_per_second",
+      "op": ">",
+      "value": 200
+    },
+    {
+      "field": "unique_macs_per_second",
+      "op": "<",
+      "value": 251
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-069",
+  "attack_class": "ROGUE_DHCP_MITM",
+  "behavior_summary": "A conflicting offer also came from outside the trusted DHCP source binding.",
+  "symbolic_conditions": [
+    {
+      "field": "conflicting_offers",
+      "op": "==",
+      "value": true
+    },
+    {
+      "field": "rogue_offer_detected",
+      "op": "==",
+      "value": true
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

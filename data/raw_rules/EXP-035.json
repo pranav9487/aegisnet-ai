@@ -1,12 +1,17 @@
 {
   "rule_id": "EXP-035",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "UDP reflection or amplification pattern with elevated payload randomness.",
+  "behavior_summary": "A UDP destination port receives at least 100 datagrams in the sensor window.",
   "symbolic_conditions": [
     {
-      "field": "payload_entropy",
+      "field": "udp_pps",
       "op": ">",
-      "value": 6.9
+      "value": 50
+    },
+    {
+      "field": "udp_pps",
+      "op": ">=",
+      "value": 100
     }
   ],
   "forbidden_actions": [

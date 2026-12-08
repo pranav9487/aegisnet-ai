@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-080",
+  "attack_class": "BENIGN_SPIKE",
+  "behavior_summary": "A DHCP offer matches the configured source and no conflicting offer was observed.",
+  "symbolic_conditions": [
+    {
+      "field": "rogue_offer_detected",
+      "op": "==",
+      "value": false
+    },
+    {
+      "field": "conflicting_offers",
+      "op": "==",
+      "value": false
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-074",
+  "attack_class": "MAC_FLOOD_CAM_OVERFLOW",
+  "behavior_summary": "At least 1000 distinct sources appeared in the capture window. Review bridge counters before attributing the anomaly.",
+  "symbolic_conditions": [
+    {
+      "field": "unique_macs_per_second",
+      "op": ">",
+      "value": 200
+    },
+    {
+      "field": "unique_macs_per_second",
+      "op": ">=",
+      "value": 1000
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

@@ -1,22 +1,22 @@
 {
   "rule_id": "EXP-037",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "Multi-socket UDP stream with payload entropy above baseline threshold.",
+  "behavior_summary": "A UDP burst between 51 and 99 arrivals reaches a single destination port.",
   "symbolic_conditions": [
     {
-      "field": "payload_entropy",
+      "field": "udp_pps",
       "op": ">",
-      "value": 6.7
+      "value": 50
     },
     {
-      "field": "duplicate_acks",
-      "op": "<=",
-      "value": 0
+      "field": "udp_pps",
+      "op": "<",
+      "value": 100
     }
   ],
   "forbidden_actions": [
     "drop_victim_ip"
   ],
   "mandated_remediation": "RATE_LIMIT",
-  "confidence_rating": 0.90
+  "confidence_rating": 0.9
 }

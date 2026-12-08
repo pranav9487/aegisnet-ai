@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-077",
+  "attack_class": "TCP_SESSION_HIJACK",
+  "behavior_summary": "At least five duplicate acknowledgments preceded sequence drift of at least 50000 bytes.",
+  "symbolic_conditions": [
+    {
+      "field": "duplicate_acks",
+      "op": ">=",
+      "value": 5
+    },
+    {
+      "field": "delta_seq",
+      "op": ">=",
+      "value": 50000
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

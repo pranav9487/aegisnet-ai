@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-073",
+  "attack_class": "MAC_FLOOD_CAM_OVERFLOW",
+  "behavior_summary": "At least 500 distinct sources appeared in the capture window.",
+  "symbolic_conditions": [
+    {
+      "field": "unique_macs_per_second",
+      "op": ">",
+      "value": 200
+    },
+    {
+      "field": "unique_macs_per_second",
+      "op": ">=",
+      "value": 500
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

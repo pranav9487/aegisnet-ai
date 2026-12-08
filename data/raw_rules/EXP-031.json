@@ -1,17 +1,17 @@
 {
   "rule_id": "EXP-031",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "Randomized payload UDP storm targeting service ports with maximal entropy.",
+  "behavior_summary": "An elevated UDP arrival rate includes a payload with at least 6 bits of entropy per byte.",
   "symbolic_conditions": [
+    {
+      "field": "udp_pps",
+      "op": ">",
+      "value": 50
+    },
     {
       "field": "payload_entropy",
       "op": ">=",
-      "value": 7.5
-    },
-    {
-      "field": "duplicate_acks",
-      "op": "==",
-      "value": 0
+      "value": 6.0
     }
   ],
   "forbidden_actions": [

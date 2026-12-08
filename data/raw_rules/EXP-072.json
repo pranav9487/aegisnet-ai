@@ -1,0 +1,27 @@
+{
+  "rule_id": "EXP-072",
+  "attack_class": "MAC_FLOOD_CAM_OVERFLOW",
+  "behavior_summary": "Between 251 and 499 distinct sources appeared in one observation window.",
+  "symbolic_conditions": [
+    {
+      "field": "unique_macs_per_second",
+      "op": ">",
+      "value": 200
+    },
+    {
+      "field": "unique_macs_per_second",
+      "op": ">=",
+      "value": 251
+    },
+    {
+      "field": "unique_macs_per_second",
+      "op": "<",
+      "value": 500
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

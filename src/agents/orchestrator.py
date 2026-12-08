@@ -36,6 +36,23 @@ logger = logging.getLogger("aegisnet.orchestrator")
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 POLICY_SCHEMA_PATH = _REPO_ROOT / "schemas" / "AegisNetDefensePolicy-v1.json"
 
+ATTACK_CLASS_BY_ENGINE = {
+    "ARP_INVARIANT": "ARP_POISON_MITM",
+    "TCP_SEQUENCE_DRIFT": "TCP_SESSION_HIJACK",
+    "DUPLICATE_ACK": "TCP_SESSION_HIJACK",
+    "ICMP_REDIRECT_INVARIANT": "ICMP_REDIRECT_POISON",
+    "DNS_INVARIANT": "DNS_SPOOF_MITM",
+    "DHCP_INVARIANT": "ROGUE_DHCP_MITM",
+    "MAC_FLOOD_INVARIANT": "MAC_FLOOD_CAM_OVERFLOW",
+    "UDP_FLOOD_INVARIANT": "UDP_FLOOD",
+    "ENTROPY_SPIKE": "UDP_FLOOD",
+}
+TRIAGE_CLASSES = tuple(dict.fromkeys((*ATTACK_CLASS_BY_ENGINE.values(), "BENIGN_SPIKE")))
+MONITOR_ONLY_ENGINES = frozenset({
+    "ICMP_REDIRECT_INVARIANT", "DNS_INVARIANT", "DHCP_INVARIANT",
+    "MAC_FLOOD_INVARIANT", "UDP_FLOOD_INVARIANT",
+})
+
 # ---------------------------------------------------------------------------
 # AgentSecurityState — the shared state flowing through all three nodes
 # ---------------------------------------------------------------------------
@@ -182,11 +199,13 @@ def node_threat_triage(state: AgentSecurityState) -> AgentSecurityState:
     layer4 = telemetry.get("layer4_state", {})
     detection_engine = telemetry.get("detection_engine", "")
     severity = telemetry.get("severity", "")
+    classification_options = ", ".join(TRIAGE_CLASSES)
 
     system_prompt = (
         "You are Agent 1 (Threat Triage) of AegisNet-AI, an autonomous cyber-defense system. "
         "Your job is to analyze a sensor alert and topology context, then produce ONLY a JSON "
-        "triage diagnostic. No explanatory text — pure JSON only."
+        f"triage diagnostic. Allowed attack classes: {classification_options}. "
+        "For aggregate alerts, leave attacker_mac empty unless telemetry explicitly identifies it."
     )
 
     user_prompt = f"""Analyze this network security alert and topology context:
@@ -205,7 +224,7 @@ Produce a JSON triage diagnostic with exactly these fields:
   "attacker_mac": "<the real hardware MAC of the attacker — observed_mac from layer2_state>",
   "attacker_ip": "<IP address the attacker is operating from, if known, else null>",
   "victim_ip": "<the IP being spoofed/targeted — claimed_ip from layer2_state>",
-  "attack_class": "<one of: ARP_POISON_MITM, TCP_SESSION_HIJACK, UDP_FLOOD, BENIGN_SPIKE>",
+  "attack_class": "<one of: {classification_options}>",
   "confidence": <float 0.0-1.0>,
   "blast_radius_ips": [<list of victim IPs at risk>],
   "triage_notes": "<brief reasoning>"
@@ -225,8 +244,10 @@ Output JSON only."""
 
     # Safety override: always use the MAC from the sensor, never trust the LLM
     # on this critical field — enforce it from the ground truth telemetry.
-    if attacker_mac:
+    if attacker_mac or detection_engine in MONITOR_ONLY_ENGINES:
         triage["attacker_mac"] = attacker_mac
+    if triage.get("attack_class") not in TRIAGE_CLASSES:
+        triage["attack_class"] = _deterministic_triage(telemetry)["attack_class"]
     if claimed_ip:
         triage["victim_ip"] = claimed_ip
 
@@ -257,13 +278,7 @@ def _deterministic_triage(telemetry: Dict[str, Any]) -> Dict[str, Any]:
     layer4 = telemetry.get("layer4_state", {})
     engine = telemetry.get("detection_engine", "")
 
-    attack_class_map = {
-        "ARP_INVARIANT": "ARP_POISON_MITM",
-        "TCP_SEQUENCE_DRIFT": "TCP_SESSION_HIJACK",
-        "DUPLICATE_ACK": "TCP_SESSION_HIJACK",
-        "ENTROPY_SPIKE": "UDP_FLOOD",
-    }
-    attack_class = attack_class_map.get(engine, "ARP_POISON_MITM")
+    attack_class = ATTACK_CLASS_BY_ENGINE.get(engine, "ARP_POISON_MITM")
 
     return {
         "attacker_mac": layer2.get("observed_mac", ""),
@@ -364,6 +379,17 @@ def _deterministic_strategy(attack_class: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 _MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+
+
+def is_monitor_only_alert(telemetry: Dict[str, Any]) -> bool:
+    """Require source attribution before compiling a MAC-targeted policy."""
+    source_mac = telemetry.get("layer2_state", {}).get("observed_mac", "")
+    return (
+        telemetry.get("detection_engine") in MONITOR_ONLY_ENGINES
+        or not isinstance(source_mac, str)
+        or not _MAC_RE.fullmatch(source_mac)
+        or source_mac == "00:00:00:00:00:00"
+    )
 
 
 def _generate_policy_id(alert_ref: str) -> str:
@@ -647,6 +673,9 @@ class AegisNetOrchestrator:
         Raises:
             ValueError: If the final policy fails schema validation after 2 attempts.
         """
+        if is_monitor_only_alert(telemetry):
+            raise ValueError("Monitor-only alert does not authorize kernel enforcement")
+
         from src.agents.validator import validate_with_retry  # avoid circular at module level
 
         initial_state: AgentSecurityState = {

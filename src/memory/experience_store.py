@@ -27,7 +27,10 @@ REQUIRED_RULE_FIELDS = {
 VALID_ATTACK_CLASSES = {
     "ARP_POISON_MITM",
     "TCP_SESSION_HIJACK",
+    "ICMP_REDIRECT_POISON",
+    "DNS_SPOOF_MITM",
     "ROGUE_DHCP_MITM",
+    "MAC_FLOOD_CAM_OVERFLOW",
     "UDP_FLOOD",
     "BENIGN_SPIKE",
 }
@@ -40,7 +43,13 @@ VALID_REMEDIATIONS = {
 
 VALID_CONDITION_FIELDS = {
     "delta_arp",
+    "delta_icmp",
     "rogue_offer_detected",
+    "unique_macs_per_second",
+    "udp_pps",
+    "dns_answer_mismatch",
+    "duplicate_response_ids",
+    "conflicting_offers",
     "delta_seq",
     "duplicate_acks",
     "payload_entropy",

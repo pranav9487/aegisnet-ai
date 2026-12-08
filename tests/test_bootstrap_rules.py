@@ -100,18 +100,48 @@ def test_presourced_rules_directory_integrity() -> None:
             assert "mandated_remediation" in data
 
 
+def test_icmp_redirect_rules() -> None:
+    """Verify each ICMP Redirect experience matches the sensor's gateway mismatch."""
+    rules_dir = Path(__file__).resolve().parents[1] / "data" / "raw_rules"
+    rules = [
+        json.loads(path.read_text(encoding="utf-8")) for path in rules_dir.glob("*.json")
+    ]
+    icmp_rules = [rule for rule in rules if rule["attack_class"] == "ICMP_REDIRECT_POISON"]
+
+    assert 4 <= len(icmp_rules) <= 6
+    assert len({rule["rule_id"] for rule in rules}) == len(rules)
+    for rule in icmp_rules:
+        validate_experience_rule(rule)
+        assert rule["symbolic_conditions"] == [{"field": "delta_icmp", "op": "==", "value": 1}]
+        assert rule["mandated_remediation"] == "MONITOR_ONLY"
+        assert "drop_victim_ip" in rule["forbidden_actions"]
+        assert evaluate_symbolic_predicate({"layer3_state": {"delta_icmp": 1}}, rule)
+        assert not evaluate_symbolic_predicate({"layer3_state": {"delta_icmp": 0}}, rule)
+        assert not evaluate_symbolic_predicate({"layer2_state": {"delta_arp": 1}}, rule)
+
+
 def test_rogue_dhcp_rules() -> None:
     """Verify DHCP rules use the detector's source-MAC mismatch result."""
     rules_dir = Path(__file__).resolve().parents[1] / "data" / "raw_rules"
     rules = [json.loads(path.read_text(encoding="utf-8")) for path in rules_dir.glob("*.json")]
     dhcp_rules = [rule for rule in rules if rule["attack_class"] == "ROGUE_DHCP_MITM"]
 
-    assert 4 <= len(dhcp_rules) <= 6
+    assert len(dhcp_rules) == 7
     assert len({rule["rule_id"] for rule in rules}) == len(rules)
     for rule in dhcp_rules:
         validate_experience_rule(rule)
         assert rule["mandated_remediation"] == "MONITOR_ONLY"
         assert "drop_victim_ip" in rule["forbidden_actions"]
-        assert evaluate_symbolic_predicate({"dhcp_state": {"rogue_offer_detected": True}}, rule)
-        assert not evaluate_symbolic_predicate({"dhcp_state": {"rogue_offer_detected": False}}, rule)
+        assert not evaluate_symbolic_predicate(
+            {"dhcp_state": {"rogue_offer_detected": False, "conflicting_offers": False}}, rule
+        )
         assert not evaluate_symbolic_predicate({"layer2_state": {"delta_arp": 1}}, rule)
+        assert any(
+            evaluate_symbolic_predicate({"dhcp_state": {"rogue_offer_detected": rogue,
+                                                        "conflicting_offers": conflict}}, rule)
+            for rogue, conflict in ((True, False), (False, True), (True, True))
+        )
+    legacy = [rule for rule in dhcp_rules if rule["rule_id"] in {"EXP-056", "EXP-057", "EXP-058", "EXP-059"}]
+    assert len(legacy) == 4
+    assert all(evaluate_symbolic_predicate({"dhcp_state": {"rogue_offer_detected": True}}, rule)
+               for rule in legacy)

@@ -1,0 +1,18 @@
+{
+  "rule_id": "EXP-060",
+  "attack_class": "MAC_FLOOD_CAM_OVERFLOW",
+  "behavior_summary": "More than 200 distinct Ethernet source addresses appeared on the monitored interface within one second. Review bridge or switch telemetry for unusual address churn.",
+  "symbolic_conditions": [
+    {
+      "field": "unique_macs_per_second",
+      "op": ">",
+      "value": 200
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip",
+    "isolate_mac_from_aggregate_count"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

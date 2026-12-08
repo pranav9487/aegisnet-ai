@@ -1,0 +1,17 @@
+{
+  "rule_id": "EXP-068",
+  "attack_class": "ROGUE_DHCP_MITM",
+  "behavior_summary": "DHCP offers conflict within one client transaction and require lease investigation.",
+  "symbolic_conditions": [
+    {
+      "field": "conflicting_offers",
+      "op": "==",
+      "value": true
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

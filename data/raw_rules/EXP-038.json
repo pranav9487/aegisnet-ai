@@ -1,22 +1,27 @@
 {
   "rule_id": "EXP-038",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "Coordinated UDP flood accompanied by spoofed source hardware identity.",
+  "behavior_summary": "A UDP destination port receives at least 100 arrivals with high-entropy payload evidence.",
   "symbolic_conditions": [
+    {
+      "field": "udp_pps",
+      "op": ">",
+      "value": 50
+    },
+    {
+      "field": "udp_pps",
+      "op": ">=",
+      "value": 100
+    },
     {
       "field": "payload_entropy",
       "op": ">=",
-      "value": 6.5
-    },
-    {
-      "field": "delta_arp",
-      "op": "!=",
-      "value": 0
+      "value": 7.6
     }
   ],
   "forbidden_actions": [
     "drop_victim_ip"
   ],
-  "mandated_remediation": "ISOLATE_MAC_THEN_IPSEC",
+  "mandated_remediation": "RATE_LIMIT",
   "confidence_rating": 0.95
 }

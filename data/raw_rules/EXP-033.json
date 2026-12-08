@@ -1,17 +1,22 @@
 {
   "rule_id": "EXP-033",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "Dense UDP datagram stream with entropy exceeding 7.1 and zero duplicate ACKs.",
+  "behavior_summary": "The UDP rate is elevated and the sampled payload entropy is between 6 and 7.6 bits per byte.",
   "symbolic_conditions": [
     {
-      "field": "payload_entropy",
+      "field": "udp_pps",
       "op": ">",
-      "value": 7.1
+      "value": 50
     },
     {
-      "field": "duplicate_acks",
-      "op": "==",
-      "value": 0
+      "field": "payload_entropy",
+      "op": ">=",
+      "value": 6.0
+    },
+    {
+      "field": "payload_entropy",
+      "op": "<",
+      "value": 7.6
     }
   ],
   "forbidden_actions": [

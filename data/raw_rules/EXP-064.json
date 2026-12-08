@@ -1,0 +1,17 @@
+{
+  "rule_id": "EXP-064",
+  "attack_class": "DNS_SPOOF_MITM",
+  "behavior_summary": "The same DNS client transaction has conflicting address answers.",
+  "symbolic_conditions": [
+    {
+      "field": "duplicate_response_ids",
+      "op": ">=",
+      "value": 2
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

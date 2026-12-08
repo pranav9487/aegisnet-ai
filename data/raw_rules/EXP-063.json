@@ -1,0 +1,17 @@
+{
+  "rule_id": "EXP-063",
+  "attack_class": "DNS_SPOOF_MITM",
+  "behavior_summary": "A monitored hostname resolved to an address outside its trusted binding.",
+  "symbolic_conditions": [
+    {
+      "field": "dns_answer_mismatch",
+      "op": "==",
+      "value": true
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

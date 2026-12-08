@@ -35,7 +35,31 @@ from src.sensor.packet_engine import (
     make_alert_id,
     ENTROPY_SPIKE_THRESHOLD_PCT,
     SEQ_DRIFT_THRESHOLD,
+    TRUSTED_GATEWAY_IP,
 )
+
+
+def test_icmp_redirect_detection():
+    from jsonschema import Draft7Validator
+    from scapy.layers.inet import ICMP, IP
+
+    alerts = []
+    engine = PacketEngine(alert_callback=alerts.append)
+    engine.process_packet(IP() / ICMP(type=8))
+    engine.process_packet(IP() / ICMP(type=5, gw=TRUSTED_GATEWAY_IP))
+    assert not alerts
+
+    engine.process_packet(IP() / ICMP(type=5, gw="192.0.2.1"))
+    alert, = alerts
+    assert alert["detection_engine"] == "ICMP_REDIRECT_INVARIANT"
+    assert alert["layer3_state"] == {
+        "claimed_gateway": "192.0.2.1",
+        "trusted_gateway": TRUSTED_GATEWAY_IP,
+        "delta_icmp": 1,
+    }
+    schema_path = Path(__file__).resolve().parents[1] / "schemas/AegisNetAnomalyAlert-v1.json"
+    schema = json.loads(schema_path.read_text())
+    Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER).validate(alert)
 
 
 def test_rogue_dhcp_detection(monkeypatch):
@@ -106,6 +130,138 @@ def test_rogue_dhcp_detection(monkeypatch):
     schema = json.loads(schema_path.read_text())
     validator = Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER)
     for alert in alerts:
+        validator.validate(alert)
+
+
+def test_mac_flood_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise Ethernet source observations in memory without transmitting frames."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from jsonschema import Draft7Validator
+    from scapy.layers.l2 import Ether
+
+    from src.sensor import packet_engine
+
+    time_now = 0.0
+    monkeypatch.setattr(packet_engine, "time", SimpleNamespace(monotonic=lambda: time_now))
+    alerts = []
+    engine = PacketEngine(alert_callback=alerts.append)
+    threshold = packet_engine.MAC_FLOOD_THRESHOLD
+
+    ethernet = SimpleNamespace(src="")
+    packet = MagicMock()
+    packet.haslayer.side_effect = lambda layer: layer is Ether
+    packet.__getitem__.return_value = ethernet
+
+    def observe(source_index: int, *, uppercase: bool = False) -> None:
+        source_mac = f"02:00:00:00:{source_index // 256:02x}:{source_index % 256:02x}"
+        ethernet.src = source_mac.upper() if uppercase else source_mac
+        engine.process_packet(packet)
+
+    for index in range(threshold):
+        observe(index)
+    assert not alerts
+
+    time_now = 0.5
+    observe(10, uppercase=True)
+    assert not alerts
+    observe(threshold)
+    observe(threshold + 1)
+    assert len(alerts) == 1
+
+    time_now = 1.0
+    # Three sources remain in the window. New observations bring the count to the threshold.
+    for index in range(threshold + 2, 2 * threshold - 1):
+        observe(index)
+    assert len(alerts) == 1
+    assert len(engine._source_macs) == threshold
+
+    time_now = 1.5
+    # Those three sources expire exactly at the boundary.
+    for index in range(2 * threshold, 2 * threshold + 4):
+        observe(index)
+    assert len(alerts) == 2
+
+    schema_path = Path(__file__).resolve().parents[1] / "schemas/AegisNetAnomalyAlert-v1.json"
+    schema = json.loads(schema_path.read_text())
+    validator = Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER)
+    for alert in alerts:
+        assert alert["detection_engine"] == "MAC_FLOOD_INVARIANT"
+        assert alert["layer2_state"] == {
+            "unique_macs_per_second": threshold + 1,
+            "threshold": threshold,
+            "flood_detected": True,
+        }
+        validator.validate(alert)
+
+
+def test_udp_flood_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise decoded UDP observations without transmitting packets."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from jsonschema import Draft7Validator
+    from scapy.layers.inet import IP, UDP
+    from scapy.packet import Raw
+
+    from src.sensor import packet_engine
+
+    time_now = 0.0
+    monkeypatch.setattr(packet_engine, "time", SimpleNamespace(monotonic=lambda: time_now))
+    alerts = []
+    engine = PacketEngine(alert_callback=alerts.append)
+    ip = SimpleNamespace(payload=None)
+    packet = MagicMock()
+    packet.haslayer.side_effect = lambda layer: layer is IP
+    packet.__getitem__.return_value = ip
+
+    def observe(port: int, payload: bytes) -> None:
+        ip.payload = UDP(dport=port)
+        ip.payload.add_payload(Raw(load=payload))
+        engine.process_packet(packet)
+
+    heartbeat_port = packet_engine.UDP_HEARTBEAT_PORT
+    sample = bytes(range(256))
+    observe(heartbeat_port, b"heartbeat")
+    time_now = 1.5
+    observe(heartbeat_port, b"heartbeat")
+    time_now = 3.0
+    assert not alerts
+
+    for _ in range(packet_engine.UDP_RATE_THRESHOLD):
+        observe(heartbeat_port, sample)
+        observe(9001, b"stable")
+    assert not alerts
+
+    observe(heartbeat_port, sample)
+    observe(heartbeat_port, sample)
+    heartbeat_alert, = alerts
+    assert heartbeat_alert["layer4_state"] == {
+        "protocol": "UDP",
+        "dst_port": heartbeat_port,
+        "delta_seq": 0,
+        "duplicate_acks": 0,
+        "packets_per_second": 51,
+        "baseline_pps": 0.67,
+        "flood_detected": True,
+    }
+    assert heartbeat_alert["entropy_metrics"]["high_entropy_payload"] is True
+    assert heartbeat_alert["entropy_metrics"]["shannon_entropy"] == 8.0
+
+    observe(9001, b"stable")
+    secondary = alerts[-1]
+    assert secondary["layer4_state"]["dst_port"] == 9001
+    assert "baseline_pps" not in secondary["layer4_state"]
+    assert secondary["entropy_metrics"]["high_entropy_payload"] is False
+    time_now = 4.0
+    observe(heartbeat_port, b"heartbeat")
+    assert len(alerts) == 2
+
+    schema_path = Path(__file__).resolve().parents[1] / "schemas/AegisNetAnomalyAlert-v1.json"
+    validator = Draft7Validator(json.loads(schema_path.read_text()), format_checker=Draft7Validator.FORMAT_CHECKER)
+    for alert in alerts:
+        assert alert["detection_engine"] == "UDP_FLOOD_INVARIANT"
         validator.validate(alert)
 
 

@@ -41,10 +41,21 @@ from typing import Any, Dict, Optional, Tuple
 
 IFACE: str = os.environ.get("AEGIS_INTERFACE", "eth0")
 ALERT_LOG_PATH: str = "/tmp/sensor_alerts.log"
+TRUSTED_GATEWAY_IP: str = "172.28.0.1"
 TRUSTED_DHCP_SERVER_MAC = "02:42:ac:1c:00:01"
 DHCP_OFFER_WINDOW_SECONDS = 30
 MAX_DHCP_TRANSACTIONS = 1024
 DHCP_OFFER_OPTIONS = {"server_id", "subnet_mask", "router", "name_server"}
+MAC_FLOOD_WINDOW_SECONDS = 1.0
+MAC_FLOOD_THRESHOLD = 200
+UDP_RATE_THRESHOLD = 50
+UDP_WINDOW_SECONDS = 1.0
+UDP_HIGH_ENTROPY_THRESHOLD = 7.6
+UDP_HEARTBEAT_PORT = 9000
+UDP_HEARTBEAT_BASELINE_PPS = 0.67
+TRUSTED_DNS_BINDINGS = {"internal.aegisnet.local": "172.28.0.20"}
+DNS_RESPONSE_WINDOW_SECONDS = 10
+MAX_DNS_TRANSACTIONS = 1024
 
 # Entropy threshold: a jump >= 40% above the stream's running baseline triggers
 # an ENTROPY_SPIKE alert (AGENTS.md §8 discrepancy 6).
@@ -212,6 +223,7 @@ class PacketEngine:
       - arp_table       : {ip → mac}  — last-known good binding
       - tcp_streams     : {flow_key → StreamState}
       - _dhcp_offers   : recent offers keyed by transaction and client address
+      - _source_macs   : most recent sighting of each source in the sliding window
       - _alert_callback : callable(alert_dict) — injected for testability
     """
 
@@ -232,6 +244,14 @@ class PacketEngine:
         self._dhcp_offers: collections.OrderedDict[
             Tuple[int, bytes], Tuple[float, str, str, Dict[str, tuple]]
         ] = collections.OrderedDict()
+        self._source_macs: collections.OrderedDict[str, float] = collections.OrderedDict()
+        self._last_mac_flood_alert = float("-inf")
+        self._udp_arrivals: collections.deque[tuple[float, int]] = collections.deque()
+        self._udp_counts: collections.Counter[int] = collections.Counter()
+        self._last_udp_alert: dict[int, float] = {}
+        self._dns_responses: collections.OrderedDict[
+            tuple[str, int, int, str], tuple[float, frozenset[str]]
+        ] = collections.OrderedDict()
         # Default callback: write JSON line to the alert log file
         self._alert_callback = alert_callback or self._default_alert_callback
 
@@ -241,9 +261,9 @@ class PacketEngine:
 
     @staticmethod
     def _default_alert_callback(alert: Dict[str, Any]) -> None:
-        """Write formatted JSON alert to ALERT_LOG_PATH and stderr."""
-        line = json.dumps(alert, indent=2)
-        logger.warning("ALERT:\n%s", line)
+        """Write one JSON object per line for the local alert consumer."""
+        line = json.dumps(alert)
+        logger.warning("ALERT: %s", line)
         try:
             with open(ALERT_LOG_PATH, "a") as fh:
                 fh.write(line + "\n")
@@ -281,17 +301,179 @@ class PacketEngine:
         """
         try:
             from scapy.layers.l2 import ARP, Ether
-            from scapy.layers.inet import IP, TCP
+            from scapy.layers.inet import ICMP, IP, TCP, UDP
             from scapy.layers.dhcp import BOOTP, DHCP
+
+            if pkt.haslayer(Ether) and pkt[Ether].src:
+                self._check_source_mac_rate(pkt[Ether].src)
 
             if pkt.haslayer(ARP):
                 self._handle_arp(pkt)
+            elif pkt.haslayer(IP) and isinstance(pkt[IP].payload, ICMP):
+                ip = pkt[IP]
+                icmp = ip.payload
+                if icmp.type == 5 and icmp.gw != TRUSTED_GATEWAY_IP:
+                    observed_mac = pkt[Ether].src if pkt.haslayer(Ether) else "00:00:00:00:00:00"
+                    self._emit_icmp_redirect_alert(ip.src, ip.dst, icmp.gw, observed_mac)
             elif pkt.haslayer(IP) and pkt.haslayer(TCP):
                 self._handle_tcp(pkt)
             elif all(pkt.haslayer(layer) for layer in (Ether, IP, BOOTP, DHCP)):
                 self._handle_dhcp_offer(pkt)
+
+            if pkt.haslayer(IP) and isinstance(pkt[IP].payload, UDP):
+                ip = pkt[IP]
+                self._check_udp_rate(ip.payload)
+                if ip.payload.sport == 53:
+                    self._check_dns_response(ip, ip.payload)
         except Exception as exc:  # pragma: no cover
             logger.error("process_packet error: %s", exc)
+
+    def _check_dns_response(self, ip: Any, udp: Any) -> None:
+        """Check successful A-record responses for monitored hostnames."""
+        from scapy.layers.dns import DNS
+
+        message = udp.payload
+        if not isinstance(message, DNS) or message.qr != 1 or message.opcode or message.rcode:
+            return
+        if not message.qd or message.qd[0].qtype != 1 or message.qd[0].qclass != 1:
+            return
+        question = message.qd[0]
+        hostname = question.qname.decode("ascii", errors="replace").rstrip(".").lower()
+        trusted_ip = TRUSTED_DNS_BINDINGS.get(hostname)
+        if not trusted_ip:
+            return
+
+        record = message.an
+        if isinstance(record, list):
+            answers = record
+        else:
+            # Older Scapy releases represent answer sections as a packet chain.
+            answers = []
+            while getattr(record, "rrname", None) is not None:
+                answers.append(record)
+                record = record.payload
+        observed = frozenset(
+            answer.rdata for answer in answers
+            if answer.type == 1 and answer.rclass == 1
+            and answer.rrname.decode("ascii", errors="replace").rstrip(".").lower() == hostname
+        )
+        if not observed:
+            return
+        transaction = (ip.dst, udp.dport, message.id, hostname)
+        now = time.monotonic()
+        previous = self._dns_responses.pop(transaction, None)
+        conflicting = (
+            previous is not None and now - previous[0] <= DNS_RESPONSE_WINDOW_SECONDS
+            and previous[1] != observed
+        )
+        self._dns_responses[transaction] = (now, observed)
+        if len(self._dns_responses) > MAX_DNS_TRANSACTIONS:
+            self._dns_responses.popitem(last=False)
+
+        mismatches = observed - {trusted_ip}
+        if not mismatches and not conflicting:
+            return
+        engine = "DNS_INVARIANT"
+        self._alert_callback({
+            "alert_id": make_alert_id(engine),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "detection_engine": engine,
+            "severity": "HIGH",
+            "layer2_state": {},
+            "layer4_state": {
+                "protocol": "UDP", "delta_seq": 0, "duplicate_acks": 0,
+                "src_ip": ip.src, "dst_ip": ip.dst, "src_port": udp.sport, "dst_port": udp.dport,
+            },
+            "entropy_metrics": {"shannon_entropy": 0.0, "entropy_delta_pct": 0.0},
+            "dns_state": {
+                "queried_host": hostname,
+                "trusted_ip": trusted_ip,
+                "observed_ip": min(mismatches or observed),
+                "dns_answer_mismatch": bool(mismatches),
+                "duplicate_response_ids": 2 if conflicting else 1,
+            },
+        })
+
+    def _check_udp_rate(self, datagram: Any) -> None:
+        """Count observed IPv4 UDP arrivals per destination port in a sliding window."""
+        now = time.monotonic()
+        cutoff = now - UDP_WINDOW_SECONDS
+        while self._udp_arrivals and self._udp_arrivals[0][0] <= cutoff:
+            _, port = self._udp_arrivals.popleft()
+            self._udp_counts[port] -= 1
+            if not self._udp_counts[port]:
+                del self._udp_counts[port]
+                self._last_udp_alert.pop(port, None)
+
+        port = datagram.dport
+        self._udp_arrivals.append((now, port))
+        self._udp_counts[port] += 1
+        packets_per_second = self._udp_counts[port]
+        if packets_per_second <= UDP_RATE_THRESHOLD:
+            return
+        if self._last_udp_alert.get(port, float("-inf")) > cutoff:
+            return
+
+        self._last_udp_alert[port] = now
+        entropy = compute_shannon_entropy(bytes(datagram.payload))
+        layer4_state = {
+            "protocol": "UDP",
+            "dst_port": port,
+            "delta_seq": 0,
+            "duplicate_acks": 0,
+            "packets_per_second": packets_per_second,
+            "flood_detected": True,
+        }
+        if port == UDP_HEARTBEAT_PORT:
+            layer4_state["baseline_pps"] = UDP_HEARTBEAT_BASELINE_PPS
+
+        engine = "UDP_FLOOD_INVARIANT"
+        self._alert_callback({
+            "alert_id": make_alert_id(engine),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "detection_engine": engine,
+            "severity": "HIGH",
+            "layer2_state": {},
+            "layer4_state": layer4_state,
+            "entropy_metrics": {
+                "shannon_entropy": entropy,
+                "entropy_delta_pct": 0.0,
+                "high_entropy_payload": entropy >= UDP_HIGH_ENTROPY_THRESHOLD,
+            },
+        })
+
+    def _check_source_mac_rate(self, source_mac: str) -> None:
+        """Count distinct sources observed in the last second on this interface."""
+        now = time.monotonic()
+        cutoff = now - MAC_FLOOD_WINDOW_SECONDS
+        while self._source_macs and next(iter(self._source_macs.values())) <= cutoff:
+            self._source_macs.popitem(last=False)
+
+        source_mac = source_mac.lower()
+        self._source_macs[source_mac] = now
+        self._source_macs.move_to_end(source_mac)
+        unique_count = len(self._source_macs)
+        if unique_count <= MAC_FLOOD_THRESHOLD:
+            return
+        if now - self._last_mac_flood_alert < MAC_FLOOD_WINDOW_SECONDS:
+            return
+
+        # The window measures an aggregate and cannot identify an individual source.
+        self._last_mac_flood_alert = now
+        engine = "MAC_FLOOD_INVARIANT"
+        self._alert_callback({
+            "alert_id": make_alert_id(engine),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "detection_engine": engine,
+            "severity": "HIGH",
+            "layer2_state": {
+                "unique_macs_per_second": unique_count,
+                "threshold": MAC_FLOOD_THRESHOLD,
+                "flood_detected": True,
+            },
+            "layer4_state": {"protocol": "ETHERNET", "delta_seq": 0, "duplicate_acks": 0},
+            "entropy_metrics": {"shannon_entropy": 0.0, "entropy_delta_pct": 0.0},
+        })
 
     def _handle_dhcp_offer(self, pkt: Any) -> None:
         """Check the source and lease configuration of a received DHCP offer."""
@@ -357,6 +539,30 @@ class PacketEngine:
         alert["layer4_state"].update(
             src_ip=ip.src, dst_ip=ip.dst, src_port=udp.sport, dst_port=udp.dport,
         )
+        self._alert_callback(alert)
+
+    def _emit_icmp_redirect_alert(
+        self, src_ip: str, dst_ip: str, claimed_gateway: str, observed_mac: str
+    ) -> None:
+        alert = build_alert(
+            engine="ICMP_REDIRECT_INVARIANT",
+            severity="HIGH",
+            observed_mac=observed_mac,
+            expected_mac=self.arp_table.get(src_ip, "00:00:00:00:00:00"),
+            claimed_ip=src_ip,
+            delta_arp=0,
+            protocol="ICMP",
+            delta_seq=0,
+            duplicate_acks=0,
+            shannon_entropy=0.0,
+            entropy_delta_pct=0.0,
+        )
+        alert["layer3_state"] = {
+            "claimed_gateway": claimed_gateway,
+            "trusted_gateway": TRUSTED_GATEWAY_IP,
+            "delta_icmp": 1,
+        }
+        alert["layer4_state"].update(src_ip=src_ip, dst_ip=dst_ip)
         self._alert_callback(alert)
 
     # ------------------------------------------------------------------ #
@@ -617,7 +823,7 @@ def start_sniffing(engine: PacketEngine, iface: str = IFACE) -> None:
         iface=iface,
         prn=engine.process_packet,
         store=False,       # do not accumulate packets in memory
-        filter="arp or tcp or (udp and src port 67 and dst port 68)",
+        # Count source MACs on every observed Ethernet frame.
     )
 
 

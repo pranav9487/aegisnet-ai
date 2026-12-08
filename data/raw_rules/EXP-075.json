@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-075",
+  "attack_class": "TCP_SESSION_HIJACK",
+  "behavior_summary": "Repeated TCP acknowledgments reached the sensor's duplicate count without large sequence drift.",
+  "symbolic_conditions": [
+    {
+      "field": "duplicate_acks",
+      "op": ">=",
+      "value": 3
+    },
+    {
+      "field": "delta_seq",
+      "op": "<=",
+      "value": 1460
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

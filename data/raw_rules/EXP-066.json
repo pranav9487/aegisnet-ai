@@ -1,0 +1,22 @@
+{
+  "rule_id": "EXP-066",
+  "attack_class": "DNS_SPOOF_MITM",
+  "behavior_summary": "A single DNS response disagrees with a local hostname binding.",
+  "symbolic_conditions": [
+    {
+      "field": "dns_answer_mismatch",
+      "op": "==",
+      "value": true
+    },
+    {
+      "field": "duplicate_response_ids",
+      "op": "==",
+      "value": 1
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

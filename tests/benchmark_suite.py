@@ -581,7 +581,16 @@ def main() -> int:
         default=42,
         help="Random seed for reproducibility (default: 42)",
     )
+    parser.add_argument(
+        "--attack-classes", choices=("legacy", "all"), default="legacy",
+        help="Run the original benchmark or seven-class offline detector replay",
+    )
     args = parser.parse_args()
+    if args.trials <= 0:
+        parser.error("--trials must be positive")
+    if args.attack_classes == "all":
+        from tests.extended_benchmark import run_extended_benchmark
+        return run_extended_benchmark(args.trials, args.seed)
 
     print(f"Running benchmark: {args.trials} trials x {len(ALL_ATTACK_CLASSES)} attack classes "
           f"= {args.trials * len(ALL_ATTACK_CLASSES)} total trials  (seed={args.seed})")

@@ -40,8 +40,14 @@ PREDICATE_OPERATORS: Dict[str, Callable[[Any, Any], bool]] = {
 # Mapping canonical metric names to potential locations in flat or nested alert dictionaries
 FIELD_PATHS: Dict[str, List[Tuple[str, ...]]] = {
     "delta_arp": [("delta_arp",), ("layer2_state", "delta_arp")],
+    "unique_macs_per_second": [("unique_macs_per_second",), ("layer2_state", "unique_macs_per_second")],
+    "delta_icmp": [("delta_icmp",), ("layer3_state", "delta_icmp")],
     "rogue_offer_detected": [("rogue_offer_detected",), ("dhcp_state", "rogue_offer_detected")],
+    "conflicting_offers": [("conflicting_offers",), ("dhcp_state", "conflicting_offers")],
+    "dns_answer_mismatch": [("dns_answer_mismatch",), ("dns_state", "dns_answer_mismatch")],
+    "duplicate_response_ids": [("duplicate_response_ids",), ("dns_state", "duplicate_response_ids")],
     "delta_seq": [("delta_seq",), ("layer4_state", "delta_seq")],
+    "udp_pps": [("udp_pps",), ("layer4_state", "packets_per_second")],
     "duplicate_acks": [("duplicate_acks",), ("layer4_state", "duplicate_acks")],
     "payload_entropy": [
         ("payload_entropy",),
@@ -76,7 +82,7 @@ def evaluate_symbolic_predicate(alert_or_state: Dict[str, Any], rule: Dict[str, 
 
     Args:
         alert_or_state: Dictionary containing sensor telemetry metrics
-                        (delta_arp, delta_seq, duplicate_acks, payload_entropy).
+                        (delta_arp, delta_icmp, delta_seq, duplicate_acks, payload_entropy).
         rule: Experience rule dictionary with symbolic_conditions.
 
     Returns:

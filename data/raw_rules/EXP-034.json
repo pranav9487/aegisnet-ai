@@ -1,8 +1,13 @@
 {
   "rule_id": "EXP-034",
   "attack_class": "UDP_FLOOD",
-  "behavior_summary": "Persistent UDP junk data blast with near-maximal entropy.",
+  "behavior_summary": "The UDP rate is elevated and the sampled payload crosses the high-entropy threshold.",
   "symbolic_conditions": [
+    {
+      "field": "udp_pps",
+      "op": ">",
+      "value": 50
+    },
     {
       "field": "payload_entropy",
       "op": ">=",

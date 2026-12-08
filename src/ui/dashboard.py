@@ -30,6 +30,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.agents.orchestrator import ATTACK_CLASS_BY_ENGINE
+
 # ---------------------------------------------------------------------------
 # Page configuration (MUST be first Streamlit call)
 # ---------------------------------------------------------------------------
@@ -46,6 +48,7 @@ st.set_page_config(
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
+EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
 
 # ---------------------------------------------------------------------------
 # CSS - dark premium theme
@@ -194,6 +197,7 @@ def _init_state() -> None:
         "defense_status":     "MONITORING",
         "api_calls_used":     0,
         "_last_alert_pos":    0,
+        "_alert_source":      None,
         "_tick":              0,
     }
     for k, v in defaults.items():
@@ -325,24 +329,38 @@ def build_topology_figure(topo: Dict[str, Any], active_alert: Optional[Dict[str,
 # Alert log reader
 # ---------------------------------------------------------------------------
 def read_new_alerts() -> List[Dict[str, Any]]:
-    new_alerts: List[Dict[str, Any]] = []
-    if not ALERT_LOG_PATH.exists():
-        return new_alerts
+    """Read complete alert records from the shared Docker event log or the legacy log."""
+    shared = EVENTS_LOG_PATH.is_file()
+    source = EVENTS_LOG_PATH if shared else ALERT_LOG_PATH
+    if st.session_state["_alert_source"] != str(source):
+        st.session_state["_alert_source"] = str(source)
+        st.session_state["_last_alert_pos"] = 0
+
+    alerts = []
     try:
-        with open(ALERT_LOG_PATH, "rb") as f:
-            f.seek(st.session_state["_last_alert_pos"])
-            raw = f.read()
-            st.session_state["_last_alert_pos"] = f.tell()
-        for line in raw.decode("utf-8", errors="replace").splitlines():
-            line = line.strip()
-            if line:
+        with source.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            offset = st.session_state["_last_alert_pos"]
+            stream.seek(offset if offset <= size else 0)
+            while line := stream.readline():
+                if not line.endswith(b"\n"):
+                    break
+                st.session_state["_last_alert_pos"] = stream.tell()
                 try:
-                    new_alerts.append(json.loads(line))
-                except json.JSONDecodeError:
-                    pass
+                    record = json.loads(line)
+                except (json.JSONDecodeError, UnicodeError):
+                    continue
+                if not isinstance(record, dict):
+                    continue
+                if shared:
+                    if record.get("event_type") != "alert":
+                        continue
+                    record = record.get("data")
+                if isinstance(record, dict) and record.get("detection_engine"):
+                    alerts.append(record)
     except OSError:
         pass
-    return new_alerts
+    return alerts
 
 # ---------------------------------------------------------------------------
 # Demo / synthetic data
@@ -574,10 +592,11 @@ if st.session_state["alerts"]:
     rows = [{
         "Alert ID":     a.get("alert_id", "—"),
         "Engine":       a.get("detection_engine", "—"),
+        "Class":        ATTACK_CLASS_BY_ENGINE.get(a.get("detection_engine", ""), "—"),
         "Severity":     a.get("severity", "—"),
         "Attacker MAC": a.get("layer2_state", {}).get("observed_mac", "—"),
         "Victim IP":    a.get("layer2_state", {}).get("claimed_ip", "—"),
-        "Timestamp":    a.get("timestamp", "—"),
+        "Timestamp":    a.get("timestamp_utc", a.get("timestamp", "—")),
     } for a in reversed(st.session_state["alerts"][-10:])]
     st.dataframe(pd.DataFrame(rows), use_container_width=True, height=200)
 
@@ -591,11 +610,12 @@ for alert in new_alerts:
     ts     = datetime.now(tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
     engine = alert.get("detection_engine", "SENSOR")
     sev    = alert.get("severity", "")
+    st.session_state["last_attack_class"] = ATTACK_CLASS_BY_ENGINE.get(engine, "—")
     mac    = alert.get("layer2_state", {}).get("observed_mac", "")
     st.session_state["agent_log"].append((ts, "alert", f"{engine} [{sev}] attacker={mac}"))
     st.session_state["seq_times"].append(ts)
     st.session_state["seq_values"].append(alert.get("layer4_state", {}).get("delta_seq", 0))
-    st.session_state["entropy_values"].append(alert.get("layer4_state", {}).get("shannon_entropy", 0))
+    st.session_state["entropy_values"].append(alert.get("entropy_metrics", {}).get("shannon_entropy", 0))
 
 if demo_mode and not new_alerts:
     _inject_demo_tick()

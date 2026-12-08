@@ -1,0 +1,17 @@
+{
+  "rule_id": "EXP-078",
+  "attack_class": "BENIGN_SPIKE",
+  "behavior_summary": "An observed UDP port remains at or below the configured flood threshold.",
+  "symbolic_conditions": [
+    {
+      "field": "udp_pps",
+      "op": "<=",
+      "value": 50
+    }
+  ],
+  "forbidden_actions": [
+    "drop_victim_ip"
+  ],
+  "mandated_remediation": "MONITOR_ONLY",
+  "confidence_rating": 0.9
+}

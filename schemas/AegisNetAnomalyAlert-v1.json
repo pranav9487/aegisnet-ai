@@ -26,7 +26,7 @@
     },
     "detection_engine": {
       "type": "string",
-      "enum": ["ARP_INVARIANT", "TCP_SEQUENCE_DRIFT", "ENTROPY_SPIKE", "DUPLICATE_ACK", "DHCP_INVARIANT"],
+      "enum": ["ARP_INVARIANT", "TCP_SEQUENCE_DRIFT", "ENTROPY_SPIKE", "DUPLICATE_ACK", "ICMP_REDIRECT_INVARIANT", "DHCP_INVARIANT", "MAC_FLOOD_INVARIANT", "UDP_FLOOD_INVARIANT", "DNS_INVARIANT"],
       "description": "Which invariant triggered this alert"
     },
     "severity": {
@@ -36,7 +36,6 @@
     },
     "layer2_state": {
       "type": "object",
-      "required": ["observed_mac", "expected_mac", "claimed_ip", "delta_arp"],
       "properties": {
         "observed_mac": {
           "type": "string",
@@ -54,8 +53,37 @@
           "type": "integer",
           "enum": [0, 1],
           "description": "1 if MAC binding changed (anomaly), 0 if stable"
-        }
+        },
+        "unique_macs_per_second": { "type": "integer", "minimum": 201 },
+        "threshold": { "type": "integer", "const": 200 },
+        "flood_detected": { "type": "boolean", "const": true }
       },
+      "additionalProperties": false
+    },
+    "layer3_state": {
+      "type": "object",
+      "required": ["claimed_gateway", "trusted_gateway", "delta_icmp"],
+      "properties": {
+        "claimed_gateway": { "type": "string", "format": "ipv4" },
+        "trusted_gateway": { "type": "string", "format": "ipv4" },
+        "delta_icmp": { "type": "integer", "const": 1 }
+      },
+      "additionalProperties": false
+    },
+    "dns_state": {
+      "type": "object",
+      "required": ["queried_host", "trusted_ip", "observed_ip", "dns_answer_mismatch", "duplicate_response_ids"],
+      "properties": {
+        "queried_host": { "type": "string" },
+        "trusted_ip": { "type": "string", "format": "ipv4" },
+        "observed_ip": { "type": "string", "format": "ipv4" },
+        "dns_answer_mismatch": { "type": "boolean" },
+        "duplicate_response_ids": { "type": "integer", "enum": [1, 2] }
+      },
+      "anyOf": [
+        { "properties": { "dns_answer_mismatch": { "const": true } } },
+        { "properties": { "duplicate_response_ids": { "const": 2 } } }
+      ],
       "additionalProperties": false
     },
     "dhcp_state": {
@@ -79,12 +107,15 @@
       "properties": {
         "protocol": {
           "type": "string",
-          "enum": ["TCP", "UDP", "ARP", "ICMP"]
+          "enum": ["TCP", "UDP", "ARP", "ICMP", "ETHERNET"]
         },
         "src_ip": { "type": "string", "format": "ipv4" },
         "dst_ip": { "type": "string", "format": "ipv4" },
         "src_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
         "dst_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "packets_per_second": { "type": "integer", "minimum": 51 },
+        "baseline_pps": { "type": "number", "minimum": 0 },
+        "flood_detected": { "type": "boolean", "const": true },
         "delta_seq": {
           "type": "integer",
           "minimum": 0,
@@ -102,6 +133,7 @@
       "type": "object",
       "required": ["shannon_entropy", "entropy_delta_pct"],
       "properties": {
+        "high_entropy_payload": { "type": "boolean" },
         "shannon_entropy": {
           "type": "number",
           "minimum": 0.0,
@@ -118,8 +150,44 @@
   },
   "allOf": [
     {
+      "if": { "properties": { "detection_engine": { "const": "ICMP_REDIRECT_INVARIANT" } } },
+      "then": { "required": ["layer3_state"] }
+    },
+    {
       "if": { "properties": { "detection_engine": { "const": "DHCP_INVARIANT" } } },
       "then": { "required": ["dhcp_state"] }
+    },
+    {
+      "if": { "properties": { "detection_engine": { "const": "DNS_INVARIANT" } } },
+      "then": { "required": ["dns_state"] }
+    },
+    {
+      "if": { "properties": { "detection_engine": { "const": "MAC_FLOOD_INVARIANT" } } },
+      "then": {
+        "properties": {
+          "layer2_state": { "required": ["unique_macs_per_second", "threshold", "flood_detected"] }
+        }
+      },
+      "else": {
+        "if": { "properties": { "detection_engine": { "const": "UDP_FLOOD_INVARIANT" } } },
+        "then": {
+          "properties": {
+            "layer4_state": {
+              "required": ["dst_port", "packets_per_second", "flood_detected"],
+              "properties": { "protocol": { "const": "UDP" } }
+            },
+            "entropy_metrics": { "required": ["high_entropy_payload"] }
+          }
+        },
+        "else": {
+          "if": { "properties": { "detection_engine": { "const": "DNS_INVARIANT" } } },
+          "else": {
+            "properties": {
+              "layer2_state": { "required": ["observed_mac", "expected_mac", "claimed_ip", "delta_arp"] }
+            }
+          }
+        }
+      }
     }
   ],
   "additionalProperties": false
