@@ -16,13 +16,20 @@ IMPORTANT: This page ONLY reads JSON lines from the shared event file.
 It NEVER imports or executes backend code directly.
 """
 
-import json
+from html import escape
+from pathlib import Path
+import sys
 import os
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 import streamlit as st
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from src.ui.event_normalizer import read_alert, tail_records
 
 st.set_page_config(page_title="AegisNet-AI | Topology", layout="wide")
 
@@ -34,16 +41,7 @@ def resolve_events_file() -> str:
     custom = os.environ.get("AEGIS_EVENTS_FILE")
     if custom:
         return custom
-    candidates = [
-        "/tmp/aegis_events.jsonl",
-        "/logs/aegis_events.jsonl",
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "logs", "aegis_events.jsonl")),
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "logs", "aegis_events.jsonl")),
-    ]
-    for c in candidates:
-        if os.path.exists(c):
-            return c
-    return "/tmp/aegis_events.jsonl"
+    return str(ROOT / "logs" / "aegis_events.jsonl")
 
 
 EVENTS_FILE: str = resolve_events_file()
@@ -52,12 +50,13 @@ EVENTS_FILE: str = resolve_events_file()
 # SESSION STATE INITIALIZATION
 # ======================================================================
 _DEFAULTS = {
+    "latest_sensor": None,
     "net_state": "normal",           # normal | arp_attack | tcp_attack | defended
     "mttd_ms": None,
     "mttr_s": None,
     "packets_blocked": 0,
     "logs": [],                      # list of (level, text) tuples
-    "live_mode": False,              # True = live backend event tailing; False = demo
+    "live_mode": True,              # True = live backend event tailing; False = demo
     "last_read_pos": 0,              # byte offset into events file
     "attack_start_ts": None,         # timestamp when attack alert first arrived
     "defense_start_ts": None,        # timestamp when triage/defense started
@@ -100,31 +99,17 @@ STATUS_LABEL = {
 # ======================================================================
 def read_new_events() -> List[Dict[str, Any]]:
     """Read new JSON lines from the shared events file since last read offset."""
-    active_file = resolve_events_file()
-    if not os.path.isfile(active_file):
-        return []
-
-    events: List[Dict[str, Any]] = []
+    path = Path(resolve_events_file())
     try:
-        current_size = os.path.getsize(active_file)
-        # If file was truncated or rotated, reset offset
-        if current_size < st.session_state.last_read_pos:
+        info = path.stat()
+        identity = (str(path), info.st_dev, info.st_ino)
+        if st.session_state.get("topology_file_identity") != identity:
             st.session_state.last_read_pos = 0
-
-        with open(active_file, "r", encoding="utf-8") as fh:
-            fh.seek(st.session_state.last_read_pos)
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    events.append(json.loads(line))
-                except json.JSONDecodeError:
-                    pass
-            st.session_state.last_read_pos = fh.tell()
-    except OSError:
-        pass
-    return events
+            st.session_state.topology_file_identity = identity
+        events, st.session_state.last_read_pos = tail_records(path, st.session_state.last_read_pos)
+        return events
+    except FileNotFoundError:
+        return []
 
 
 def process_event(event: Dict[str, Any]) -> None:
@@ -136,45 +121,13 @@ def process_event(event: Dict[str, Any]) -> None:
     st.session_state.last_event_ts = ev_ts
 
     if etype == "alert":
-        engine = data.get("detection_engine", "")
-        severity = data.get("severity", "MEDIUM")
-        l2 = data.get("layer2_state", {})
-        l4 = data.get("layer4_state", {})
-        entropy = data.get("entropy_metrics", {})
-        alert_id = data.get("alert_id", "ALERT-UNKNOWN")
-
-        obs_mac = l2.get("observed_mac", "?")
-        exp_mac = l2.get("expected_mac", "?")
-        claimed_ip = l2.get("claimed_ip", "?")
-        delta_arp = l2.get("delta_arp", 0)
-        delta_seq = l4.get("delta_seq", 0)
-        dup_acks = l4.get("duplicate_acks", 0)
-        h_val = entropy.get("shannon_entropy", 0.0)
-        h_delta = entropy.get("entropy_delta_pct", 0.0)
-
-        if engine == "ARP_INVARIANT":
-            st.session_state.net_state = "arp_attack"
-            append_log("attack", f"ARP: gratuitous reply RX on eth0 (unsolicited)")
-            append_log("attack", f"  src_mac={obs_mac} claims ip={claimed_ip}")
-            append_log("detect", f"ARP-TABLE: binding mismatch — expected {exp_mac}, got {obs_mac}")
-            append_log("detect", f"delta_ARP = {delta_arp} (invariant breach)")
-            append_log("detect", f"ALERT {alert_id} [{severity}] → dispatched to multi-agent orchestrator")
-        elif engine in ("TCP_SEQUENCE_DRIFT", "DUPLICATE_ACK"):
-            st.session_state.net_state = "tcp_attack"
-            append_log("attack", f"TCP: forged packet injected {claimed_ip} -> target-server")
-            append_log("detect", f"  expected_seq delta={delta_seq} bytes | dup_acks={dup_acks}")
-            append_log("detect", f"  payload_entropy={h_val:.2f} (delta {h_delta:+.1f}%)")
-            append_log("detect", f"ALERT {alert_id} [{severity}] ({engine}) → dispatched to orchestrator")
-        elif engine == "ENTROPY_SPIKE":
-            st.session_state.net_state = "tcp_attack"
-            append_log("attack", f"ENTROPY SPIKE: payload entropy jump H={h_val:.2f} ({h_delta:+.1f}%)")
-            append_log("detect", f"ALERT {alert_id} [{severity}] → dispatched to orchestrator")
-        else:
-            append_log("detect", f"ALERT {alert_id} [{severity}] engine={engine}")
-
-        if st.session_state.attack_start_ts is None:
-            st.session_state.attack_start_ts = time.time()
-            st.session_state.mttd_ms = None
+        alert = read_alert(event)
+        if alert is None:
+            return
+        st.session_state.latest_sensor = alert
+        st.session_state.net_state = "sensor_alert"
+        append_log("detect", f"{alert['attack_class']} [{alert['severity']}] · {alert['mitre_technique']}")
+        append_log("detect", f"{alert['metric_name']} = {alert['metric_value']}")
 
     elif etype == "triage":
         attack_class = data.get("attack_class", "UNKNOWN")
@@ -185,10 +138,6 @@ def process_event(event: Dict[str, Any]) -> None:
 
         append_log("defense", f"AGENT 1 (Triage): attacker_mac={attacker_mac}, victim_ip={victim_ip} confirmed")
         append_log("defense", f"  attack_class={attack_class} | confidence={confidence:.2f} | blast_radius={blast_radius}")
-
-        if st.session_state.attack_start_ts is not None and st.session_state.mttd_ms is None:
-            st.session_state.mttd_ms = max(45, int((time.time() - st.session_state.attack_start_ts) * 1000))
-        st.session_state.defense_start_ts = time.time()
 
     elif etype == "policy":
         policy_id = data.get("policy_id", "POL-UNKNOWN")
@@ -218,17 +167,12 @@ def process_event(event: Dict[str, Any]) -> None:
         st.session_state.net_state = "defended"
         st.session_state.packets_blocked = st.session_state.get("packets_blocked", 0) + 1
 
-        if st.session_state.defense_start_ts is not None and st.session_state.mttr_s is None:
-            st.session_state.mttr_s = round(time.time() - st.session_state.defense_start_ts, 2)
-        elif st.session_state.mttr_s is None:
-            st.session_state.mttr_s = 1.35
-
     elif etype == "health_check":
         passed = data.get("passed", True)
         latency = data.get("latency_ms", 12.0)
         if passed:
             append_log("defense", f"PROBE: HTTP GET 172.28.0.20:8080 -> 200 OK in {latency:.0f}ms")
-            append_log("success", f"STATUS: attacker packet interception = 0 -> NEUTRALIZED")
+            append_log("success", "Verifier reported a passing health check.")
         else:
             err = data.get("error", "high latency")
             append_log("attack", f"PROBE: Health check failed ({err}, latency={latency:.0f}ms)")
@@ -255,6 +199,8 @@ with st.sidebar:
         help="Connects to real backend events generated by sensor, agents, and enforcer.",
     )
     if live_mode != st.session_state.live_mode:
+        for key, default in _DEFAULTS.items():
+            st.session_state[key] = default
         st.session_state.live_mode = live_mode
         active_file = resolve_events_file()
         if live_mode:
@@ -314,6 +260,12 @@ defended_mode = STATE == "defended"
 # ======================================================================
 st.title("🛡️ AegisNet-AI — Live Network Topology")
 label, desc = STATUS_LABEL.get(STATE, STATUS_LABEL["normal"])
+if STATE == "sensor_alert":
+    alert = st.session_state.latest_sensor
+    label = alert["attack_class"]
+    desc = f"Sensor observation · {alert['mitre_technique']} · {alert['metric_name']} = {alert['metric_value']}"
+elif st.session_state.live_mode and STATE == "defended":
+    label, desc = "Enforcement recorded", "The backend emitted an enforcement event."
 st.subheader(label)
 st.caption(desc)
 
@@ -403,7 +355,7 @@ LEVEL_COLOR = {
 
 def render_console() -> str:
     rows = "".join(
-        f'<div style="color:{LEVEL_COLOR.get(lvl, "#E5E7EB")};white-space:pre-wrap;margin-bottom:3px;line-height:1.4;">{text}</div>'
+        f'<div style="color:{LEVEL_COLOR.get(lvl, "#E5E7EB")};white-space:pre-wrap;margin-bottom:3px;line-height:1.4;">{escape(str(text))}</div>'
         for lvl, text in st.session_state.logs[-200:]
     )
     return (
@@ -528,35 +480,14 @@ if show_demo_buttons:
         st.session_state.mttr_s = 1.42
         st.session_state.packets_blocked = st.session_state.get("packets_blocked", 0) + 1
         st.rerun()
-else:
-    with st.expander("🎭 Manual Presentation Fallback Buttons", expanded=False):
-        f1, f2, f3, f4 = st.columns(4)
-        if f1.button("Simulate Baseline (Normal)", use_container_width=True):
-            st.session_state.net_state = "normal"
-            st.rerun()
-        if f2.button("Simulate ARP Attack", use_container_width=True):
-            st.session_state.net_state = "arp_attack"
-            st.session_state.mttd_ms = 180
-            st.rerun()
-        if f3.button("Simulate TCP Hijack", use_container_width=True):
-            st.session_state.net_state = "tcp_attack"
-            st.session_state.mttd_ms = 190
-            st.rerun()
-        if f4.button("Simulate Defended", use_container_width=True):
-            st.session_state.net_state = "defended"
-            st.session_state.mttr_s = 1.42
-            st.rerun()
-
-
-# ======================================================================
 # STATUS STRIP
 # ======================================================================
 st.write("")
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Mean Time to Detect", f"{st.session_state.mttd_ms} ms" if st.session_state.mttd_ms else "—")
 m2.metric("Mean Time to Remediate", f"{st.session_state.mttr_s} s" if st.session_state.mttr_s else "—")
-m3.metric("Attacker Packets Post-Defense", 0 if st.session_state.net_state == "defended" else "—")
-m4.metric("API Token Cost (demo)", "$0.00")
+m3.metric("Attacker Packets Post-Defense", 0 if not st.session_state.live_mode and st.session_state.net_state == "defended" else "—")
+m4.metric("Sensor tokens per alert", "0")
 
 if st.session_state.live_mode:
     st.caption(

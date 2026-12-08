@@ -585,12 +585,15 @@ def main() -> int:
         "--attack-classes", choices=("legacy", "all"), default="legacy",
         help="Run the original benchmark or seven-class offline detector replay",
     )
+    parser.add_argument("--report", type=Path, help="Save seven-class replay metrics as JSON for the dashboard")
     args = parser.parse_args()
+    if args.report and args.attack_classes != "all":
+        parser.error("--report requires --attack-classes all")
     if args.trials <= 0:
         parser.error("--trials must be positive")
     if args.attack_classes == "all":
         from tests.extended_benchmark import run_extended_benchmark
-        return run_extended_benchmark(args.trials, args.seed)
+        return run_extended_benchmark(args.trials, args.seed, args.report)
 
     print(f"Running benchmark: {args.trials} trials x {len(ALL_ATTACK_CLASSES)} attack classes "
           f"= {args.trials * len(ALL_ATTACK_CLASSES)} total trials  (seed={args.seed})")

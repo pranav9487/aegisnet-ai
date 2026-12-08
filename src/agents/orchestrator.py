@@ -568,6 +568,49 @@ def _build_deterministic_policy(
     }
 
 
+class DefensePreview(TypedDict):
+    status: str
+    reason: str
+    target_mac: Optional[str]
+    ipsec_proposed: bool
+
+
+def preview_defense(telemetry: Dict[str, Any]) -> DefensePreview:
+    """Evaluate the deterministic response without invoking an enforcer or an LLM."""
+    from jsonschema import ValidationError
+
+    from src.agents.validator import validate_policy
+    from src.memory.network_graph import check_gateway_protection
+
+    engine = telemetry.get("detection_engine")
+    if engine in MONITOR_ONLY_ENGINES:
+        return {"status": "Monitor only", "reason": "The defender keeps this detector in alert-only mode.",
+                "target_mac": None, "ipsec_proposed": False}
+    if engine not in ATTACK_CLASS_BY_ENGINE or is_monitor_only_alert(telemetry):
+        return {"status": "Monitor only", "reason": "This alert lacks an eligible source MAC for isolation.",
+                "target_mac": None, "ipsec_proposed": False}
+
+    triage = _deterministic_triage(telemetry)
+    target_mac = triage["attacker_mac"]
+    if not check_gateway_protection(target_mac=target_mac):
+        return {"status": "Isolation denied", "reason": "The source MAC is protected by the topology.",
+                "target_mac": None, "ipsec_proposed": False}
+
+    strategy = _deterministic_strategy(triage["attack_class"])
+    policy = _build_deterministic_policy(triage, strategy, telemetry)
+    try:
+        validate_policy(policy)
+    except (ValidationError, ValueError):
+        return {"status": "Isolation denied", "reason": "The generated policy failed validation.",
+                "target_mac": None, "ipsec_proposed": False}
+    if not policy["mac_isolation"]["drop_attacker_mac"]:
+        return {"status": "Monitor only", "reason": "The selected policy has MAC isolation disabled.",
+                "target_mac": None, "ipsec_proposed": False}
+
+    return {"status": "Would isolate source MAC", "reason": "Policy validation and topology protection checks passed.",
+            "target_mac": target_mac, "ipsec_proposed": policy["ipsec_configuration"]["apply_ipsec"]}
+
+
 def _merge_llm_policy(
     base: Dict[str, Any],
     llm: Dict[str, Any],

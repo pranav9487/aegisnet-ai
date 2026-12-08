@@ -723,3 +723,16 @@ Actual Output:
 - [x] v0.8: 500ms active synthetic health verification probe and sub-second atomic rollback engine operational.
 - [x] v1.0: Real-time Streamlit SOC Dashboard rendering live topology, metric streams, and agent trace logs.
 - [x] v1.0: Automated benchmark harness proving statistical superiority over static auto-blockers and zero-shot LLMs.
+
+
+## Frontend integration verification · 2026-12-08
+
+The SOC dashboard and passive Docker sensor ran concurrently on branch `new-att`. One Edge session exercised all seven receive-only replay controls. A second session followed all seven detector outputs through an isolated Docker JSONL file using the live view and automatic polling. The scorecard widget regression checked counts and class-specific alert-to-enforcement correlation.
+
+Offline regression output (exit 0)
+
+```text
+88 passed, 1 deselected, 9 warnings in 10.64s
+```
+
+The seven-class benchmark detected 140 of 140 replay scenarios, with zero alerts on paired benign controls and zero unsafe decisions. Wire-level attack reproduction and the closed-loop kernel integration case were outside this verification.

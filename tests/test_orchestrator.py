@@ -374,3 +374,19 @@ def test_validator_retry_loop_exhausted():
 
     with pytest.raises(ValueError, match="Policy failed validation after 2 attempt"):
         validate_with_retry(generator, schema=schema, max_attempts=2)
+
+
+def test_defense_preview_preserves_monitor_only_and_protected_sources():
+    import random
+
+    from src.agents.orchestrator import preview_defense
+    from src.sensor.observation_replay import TRUSTED_SERVER_MAC, replay
+
+    udp, = replay("UDP_FLOOD_INVARIANT", True, random.Random(42))
+    assert preview_defense(udp)["status"] == "Monitor only"
+
+    arp, = replay("ARP_INVARIANT", True, random.Random(42))
+    arp["layer2_state"]["observed_mac"] = TRUSTED_SERVER_MAC
+    decision = preview_defense(arp)
+    assert decision["status"] == "Isolation denied"
+    assert decision["target_mac"] is None
