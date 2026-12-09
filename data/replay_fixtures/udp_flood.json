@@ -1,0 +1,24 @@
+{
+  "timestamp_utc": "2026-12-08T09:52:54.000Z",
+  "severity": "HIGH",
+  "entropy_metrics": {
+    "shannon_entropy": 0,
+    "entropy_delta_pct": 0,
+    "high_entropy_payload": false
+  },
+  "replay": true,
+  "source": "fixture",
+  "alert_id": "ALERT-UDPFLOOD-00000005",
+  "incident_id": "REPLAY-UDP-01",
+  "detection_engine": "UDP_FLOOD_INVARIANT",
+  "layer2_state": {},
+  "layer4_state": {
+    "protocol": "UDP",
+    "dst_port": 9000,
+    "packets_per_second": 51,
+    "baseline_pps": 0.67,
+    "flood_detected": true,
+    "delta_seq": 0,
+    "duplicate_acks": 0
+  }
+}

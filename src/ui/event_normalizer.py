@@ -1,9 +1,11 @@
 """Translate sensor observations and tail complete records from the shared event bus."""
 import json
 import logging
+import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TypedDict
 
 from src.agents.orchestrator import ATTACK_CLASS_BY_ENGINE
 
@@ -18,33 +20,69 @@ METRICS = {
 }
 MITRE_LOOKUP = {
     "ARP_POISON_MITM": "T1557.002", "TCP_SESSION_HIJACK": "T1563",
-    "ICMP_REDIRECT_POISON": "T1557", "DNS_SPOOF_MITM": "T1557.001",
+    "ICMP_REDIRECT_POISON": "T1557", "DNS_SPOOF_MITM": "T1557",
     "ROGUE_DHCP_MITM": "T1557.003", "MAC_FLOOD_CAM_OVERFLOW": "T1498",
     "UDP_FLOOD": "T1498.001",
 }
+
+
+class NormalizedAlert(TypedDict):
+    timestamp: float | None
+    attack_class: str
+    severity: str
+    mitre_technique: str
+    src_ip: str | None
+    src_mac: str | None
+    confidence: float
+    metric_name: str
+    metric_value: float | None
+    raw_payload: dict
+
+
+# These are observed source fields. ARP claimed IP and DHCP offered lease IP
+# do not identify the source. Flood detectors report an aggregate.
+_SOURCE_FIELDS = {
+    "ARP_POISON_MITM": ((), (("layer2_state", "observed_mac"),)),
+    "TCP_SESSION_HIJACK": ((("layer4_state", "src_ip"), ("layer2_state", "claimed_ip")),
+                           (("layer2_state", "observed_mac"),)),
+    "ICMP_REDIRECT_POISON": ((("layer4_state", "src_ip"),), (("layer2_state", "observed_mac"),)),
+    "DNS_SPOOF_MITM": ((("layer4_state", "src_ip"),), (("layer2_state", "observed_mac"),)),
+    "ROGUE_DHCP_MITM": ((("layer4_state", "src_ip"),),
+                       (("dhcp_state", "offer_server_mac"), ("layer2_state", "observed_mac"))),
+    "MAC_FLOOD_CAM_OVERFLOW": ((), ()),
+    "UDP_FLOOD": ((), ()),
+}
+
+
+def _first_observed(raw: dict, paths: tuple[tuple[str, str], ...]) -> str | None:
+    for group, key in paths:
+        value = raw.get(group, {}).get(key)
+        if isinstance(value, str) and value and value != "00:00:00:00:00:00":
+            return value
+    return None
 
 
 class UnknownDetectionEngineError(ValueError):
     """A sensor engine has no corresponding dashboard class."""
 
 
-def normalize_alert(raw_json: dict) -> dict:
+def normalize_alert(raw_json: dict) -> NormalizedAlert:
     engine = raw_json.get("detection_engine")
     attack = ATTACK_CLASS_BY_ENGINE.get(engine)
-    if engine == "TCP_SESSION_DESYNC_AND_ARP_MISMATCH":
+    if engine in ("TCP_SESSION_DESYNC_AND_ARP_MISMATCH", "TCP_SESSION_DESYNC"):
         attack = "TCP_SESSION_HIJACK"
     if not attack:
         raise UnknownDetectionEngineError(f"Unknown detection engine {engine!r}")
-    l2 = raw_json.get("layer2_state", {})
-    l4 = raw_json.get("layer4_state", {})
-    mac = raw_json.get("dhcp_state", {}).get("offer_server_mac") or l2.get("observed_mac")
-    ip = l4.get("src_ip")
-    if not ip and attack == "TCP_SESSION_HIJACK":
-        ip = l2.get("claimed_ip")
-    stamp = raw_json.get("timestamp_utc") or raw_json.get("timestamp")
+    ip_fields, mac_fields = _SOURCE_FIELDS[attack]
+    stamp = raw_json.get("timestamp_utc", raw_json.get("timestamp"))
     if isinstance(stamp, str):
         parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
         stamp = (parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)).timestamp()
+    if stamp is not None and not math.isfinite(stamp):
+        raise ValueError("Non-finite sensor timestamp")
+    confidence = raw_json.get("confidence", 1.0)
+    if not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+        confidence = 1.0
     group, key, label = METRICS[attack]
     if engine == "ENTROPY_SPIKE":
         group, key, label = "entropy_metrics", "entropy_delta_pct", "Entropy change (%)"
@@ -55,8 +93,8 @@ def normalize_alert(raw_json: dict) -> dict:
         "timestamp": float(stamp) if stamp is not None else None,
         "attack_class": attack, "severity": raw_json.get("severity", "UNKNOWN"),
         "mitre_technique": MITRE_LOOKUP.get(attack, "UNMAPPED"),
-        "src_ip": ip, "src_mac": mac if mac != "00:00:00:00:00:00" else None,
-        "confidence": raw_json.get("confidence", 1.0), "metric_name": label,
+        "src_ip": _first_observed(raw_json, ip_fields), "src_mac": _first_observed(raw_json, mac_fields),
+        "confidence": confidence, "metric_name": label,
         "metric_value": int(metric) if isinstance(metric, bool) else metric, "raw_payload": raw_json,
     }
 
@@ -83,7 +121,7 @@ def tail_records(log_path: str | Path, last_offset: int) -> tuple[list[dict], in
     return records, offset
 
 
-def read_alert(record: dict) -> dict | None:
+def read_alert(record: dict) -> NormalizedAlert | None:
     if record.get("event_type") not in (None, "alert"):
         return None
     try:
@@ -93,7 +131,7 @@ def read_alert(record: dict) -> dict | None:
         return None
 
 
-def tail_and_normalize(log_path: str | Path, last_offset: int) -> tuple[list[dict], int]:
+def tail_and_normalize(log_path: str | Path, last_offset: int) -> tuple[list[NormalizedAlert], int]:
     records, offset = tail_records(log_path, last_offset)
     return [alert for record in records if (alert := read_alert(record))], offset
 

@@ -158,6 +158,8 @@ class KernelEnforcementEngine:
             ValueError: On safety invariant or parameter validation violation.
             RuntimeError: On fatal kernel enforcement execution failure.
         """
+        if "mitigations" in policy:
+            raise ValueError("Extended policies require the typed mitigation enforcer")
         policy_id = policy.get("policy_id", "ANON-POL")
         logger.info("[ENFORCE] Starting policy enforcement for %s", policy_id)
 

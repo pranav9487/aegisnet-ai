@@ -48,6 +48,12 @@ ATTACK_CLASS_BY_ENGINE = {
     "ENTROPY_SPIKE": "UDP_FLOOD",
 }
 TRIAGE_CLASSES = tuple(dict.fromkeys((*ATTACK_CLASS_BY_ENGINE.values(), "BENIGN_SPIKE")))
+THREAT_TRIAGE_SYSTEM_DIRECTIVE = (
+    "You are Agent 1 (Threat Triage) of AegisNet-AI, an autonomous cyber-defense system. "
+    "Your job is to analyze a sensor alert and topology context, then produce ONLY a JSON "
+    f"triage diagnostic. Allowed attack classes: {', '.join(TRIAGE_CLASSES)}. "
+    "For aggregate alerts, leave attacker_mac empty unless telemetry explicitly identifies it."
+)
 MONITOR_ONLY_ENGINES = frozenset({
     "ICMP_REDIRECT_INVARIANT", "DNS_INVARIANT", "DHCP_INVARIANT",
     "MAC_FLOOD_INVARIANT", "UDP_FLOOD_INVARIANT",
@@ -201,12 +207,7 @@ def node_threat_triage(state: AgentSecurityState) -> AgentSecurityState:
     severity = telemetry.get("severity", "")
     classification_options = ", ".join(TRIAGE_CLASSES)
 
-    system_prompt = (
-        "You are Agent 1 (Threat Triage) of AegisNet-AI, an autonomous cyber-defense system. "
-        "Your job is to analyze a sensor alert and topology context, then produce ONLY a JSON "
-        f"triage diagnostic. Allowed attack classes: {classification_options}. "
-        "For aggregate alerts, leave attacker_mac empty unless telemetry explicitly identifies it."
-    )
+    system_prompt = THREAT_TRIAGE_SYSTEM_DIRECTIVE
 
     user_prompt = f"""Analyze this network security alert and topology context:
 

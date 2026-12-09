@@ -1,0 +1,31 @@
+{
+  "timestamp_utc": "2026-12-08T09:52:54.000Z",
+  "severity": "HIGH",
+  "entropy_metrics": {
+    "shannon_entropy": 0,
+    "entropy_delta_pct": 0
+  },
+  "replay": true,
+  "source": "fixture",
+  "alert_id": "ALERT-ICMPREDIRECT-00000001",
+  "incident_id": "REPLAY-ICMP-01",
+  "detection_engine": "ICMP_REDIRECT_INVARIANT",
+  "layer2_state": {
+    "observed_mac": "02:42:ac:1c:00:42",
+    "expected_mac": "02:42:ac:1c:00:01",
+    "claimed_ip": "172.28.0.1",
+    "delta_arp": 0
+  },
+  "layer3_state": {
+    "claimed_gateway": "172.28.0.66",
+    "trusted_gateway": "172.28.0.1",
+    "delta_icmp": 1
+  },
+  "layer4_state": {
+    "protocol": "ICMP",
+    "src_ip": "172.28.0.1",
+    "dst_ip": "172.28.0.20",
+    "delta_seq": 0,
+    "duplicate_acks": 0
+  }
+}

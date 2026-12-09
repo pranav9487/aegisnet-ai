@@ -736,3 +736,411 @@ Offline regression output (exit 0)
 ```
 
 The seven-class benchmark detected 140 of 140 replay scenarios, with zero alerts on paired benign controls and zero unsafe decisions. Wire-level attack reproduction and the closed-loop kernel integration case were outside this verification.
+
+
+## Dashboard fixture replay verification
+
+- [ ] All original fixture replay acceptance criteria met.
+
+Expected Output
+
+Five fixture loads and normalizations pass. Each generated policy passes defense-policy validation and produces a dry-run command preview. The full regression suite passes.
+
+Actual Output
+
+<details>
+<summary>Targeted fixture replay tests</summary>
+
+```text
+$ .venv/bin/python -m pytest tests/test_replay.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /home/pranav/aegisnet-ai/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/pranav/aegisnet-ai
+plugins: asyncio-1.4.0, anyio-4.15.1, langsmith-0.14.11
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 8 items
+
+tests/test_replay.py::test_fixture_replay[ICMP_REDIRECT_POISON-T1557] PASSED [ 12%]
+tests/test_replay.py::test_fixture_replay[DNS_SPOOF_MITM-T1557] PASSED   [ 25%]
+tests/test_replay.py::test_fixture_replay[ROGUE_DHCP_MITM-T1557.003] PASSED [ 37%]
+tests/test_replay.py::test_fixture_replay[MAC_FLOOD_CAM_OVERFLOW-T1498] PASSED [ 50%]
+tests/test_replay.py::test_fixture_replay[UDP_FLOOD-T1498.001] PASSED    [ 62%]
+tests/test_replay.py::test_missing_fixture_includes_path PASSED          [ 75%]
+tests/test_replay.py::test_invalid_fixture_reports_missing_fields_and_out_of_lab_addresses PASSED [ 87%]
+tests/test_replay.py::test_dashboard_replay_shows_badge_and_missing_fixture PASSED [100%]
+
+============================== 8 passed in 2.17s ===============================
+```
+
+</details>
+
+<details>
+<summary>Offline regression suite</summary>
+
+```text
+$ .venv/bin/python -m pytest tests/ -v -m 'not integration'
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /home/pranav/aegisnet-ai/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/pranav/aegisnet-ai
+plugins: asyncio-1.4.0, anyio-4.15.1, langsmith-0.14.11
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 101 items / 1 deselected / 100 selected
+
+tests/test_bootstrap_rules.py::test_bootstrap_nonexistent_dir_fails_loudly PASSED [  1%]
+tests/test_bootstrap_rules.py::test_bootstrap_empty_dir_fails_loudly PASSED [  2%]
+tests/test_bootstrap_rules.py::test_bootstrap_ingests_valid_rules PASSED [  3%]
+tests/test_bootstrap_rules.py::test_presourced_rules_directory_integrity PASSED [  4%]
+tests/test_bootstrap_rules.py::test_icmp_redirect_rules PASSED           [  5%]
+tests/test_bootstrap_rules.py::test_rogue_dhcp_rules PASSED              [  6%]
+tests/test_dashboard_widgets.py::test_metric_panel_selection PASSED      [  7%]
+tests/test_dashboard_widgets.py::test_scorecard_per_class PASSED         [  8%]
+tests/test_dashboard_widgets.py::test_mttr_matches_policy_and_alert PASSED [  9%]
+tests/test_dashboard_widgets.py::test_replay_shows_defender_decision_without_live_enforcement PASSED [ 10%]
+tests/test_diverse_ranker.py::test_extract_metric_value_flat_and_nested PASSED [ 11%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_operators PASSED [ 12%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_multiple_conditions PASSED [ 13%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_missing_metric_returns_false PASSED [ 14%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_malformed_conditions_returns_false PASSED [ 15%]
+tests/test_diverse_ranker.py::test_partition_by_class PASSED             [ 16%]
+tests/test_diverse_ranker.py::test_downsample_diverse_round_robin PASSED [ 17%]
+tests/test_diverse_ranker.py::test_filter_by_predicate PASSED            [ 18%]
+tests/test_dns_workload.py::test_internal_hostname_resolves_to_target_server PASSED [ 19%]
+tests/test_dns_workload.py::test_dns_returns_no_address_for_other_queries[unknown.aegisnet.local.-A-5] PASSED [ 20%]
+tests/test_dns_workload.py::test_dns_returns_no_address_for_other_queries[internal.aegisnet.local.-AAAA-0] PASSED [ 21%]
+tests/test_dns_workload.py::test_dns_ignores_invalid_datagrams_and_responses PASSED [ 22%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[ARP_POISON_MITM-None-02:42:ac:1c:00:42] PASSED [ 23%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[TCP_SESSION_HIJACK-172.28.0.10-None] PASSED [ 24%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[ICMP_REDIRECT_POISON-172.28.0.20-None] PASSED [ 25%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[DNS_SPOOF_MITM-172.28.0.20-None] PASSED [ 26%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[ROGUE_DHCP_MITM-172.28.0.20-02:42:ac:1c:00:42] PASSED [ 27%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[MAC_FLOOD_CAM_OVERFLOW-None-None] PASSED [ 28%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[UDP_FLOOD-None-None] PASSED [ 29%]
+tests/test_event_normalizer.py::test_unknown_engine_raises PASSED        [ 30%]
+tests/test_event_normalizer.py::test_incremental_tail PASSED             [ 31%]
+tests/test_event_normalizer.py::test_unmapped_known_class_and_legacy_tcp_alias PASSED [ 32%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[attack_class] PASSED [ 33%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[behavior_summary] PASSED [ 34%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[confidence_rating] PASSED [ 35%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[forbidden_actions] PASSED [ 36%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[mandated_remediation] PASSED [ 37%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[rule_id] PASSED [ 38%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[symbolic_conditions] PASSED [ 39%]
+tests/test_experience_store.py::test_insert_non_dict_raises PASSED       [ 40%]
+tests/test_experience_store.py::test_insert_empty_rule_id_raises PASSED  [ 41%]
+tests/test_experience_store.py::test_insert_invalid_attack_class_raises PASSED [ 42%]
+tests/test_experience_store.py::test_insert_invalid_remediation_raises PASSED [ 43%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[-0.1] PASSED [ 44%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[1.05] PASSED [ 45%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[invalid] PASSED [ 46%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[None] PASSED [ 47%]
+tests/test_experience_store.py::test_insert_invalid_symbolic_conditions_raises PASSED [ 48%]
+tests/test_experience_store.py::test_insert_invalid_forbidden_actions_raises PASSED [ 49%]
+tests/test_experience_store.py::test_benign_spike_requires_monitor_only PASSED [ 50%]
+tests/test_experience_store.py::test_experience_store_initialization_defaults PASSED [ 51%]
+tests/test_experience_store.py::test_add_and_retrieve_rule PASSED        [ 52%]
+tests/test_experience_store.py::test_get_nonexistent_rule PASSED         [ 53%]
+tests/test_experience_store.py::test_diverse_retrieval PASSED            [ 54%]
+tests/test_experience_store.py::test_symbolic_predicate PASSED           [ 55%]
+[EVAL] Alert with delta_seq=50 rejected rule requiring delta_seq > 1460: V(x, Rk) == False
+[EVAL] Alert with delta_arp=1 accepted rule requiring delta_arp == 1: V(x, Rk) == True
+
+tests/test_kernel_xfrm.py::test_safety_rejects_protected_macs PASSED     [ 56%]
+tests/test_kernel_xfrm.py::test_validation_rejects_bad_mac PASSED        [ 57%]
+tests/test_kernel_xfrm.py::test_validation_rejects_bad_key_length PASSED [ 58%]
+tests/test_kernel_xfrm.py::test_validation_rejects_bad_spi PASSED        [ 59%]
+tests/test_kernel_xfrm.py::test_enforce_defense_policy_commands PASSED   [ 60%]
+tests/test_kernel_xfrm.py::test_rollback_commands PASSED                 [ 61%]
+tests/test_network_graph.py::test_gateway_protection PASSED              [ 62%]
+[ASSERTION OK] Target 172.28.0.1 (GATEWAY) flagged as immutable: can_block_ip == False
+
+tests/test_network_graph.py::test_client_protection PASSED               [ 63%]
+[ASSERTION OK] Target 172.28.0.10 (CLIENT) flagged as immutable: can_block_ip == False
+
+tests/test_network_graph.py::test_server_protection PASSED               [ 64%]
+[ASSERTION OK] Target 172.28.0.20 (SERVER) flagged as immutable: can_block_ip == False
+
+tests/test_network_graph.py::test_mac_based_rejection PASSED             [ 65%]
+[ASSERTION OK] Protected MACs (02:42:ac:1c:00:0a, 02:42:ac:1c:00:14, 02:42:ac:1c:00:01) rejected even if IP spoofed
+
+tests/test_network_graph.py::test_attacker_blockable PASSED              [ 66%]
+[ASSERTION OK] 172.28.0.66 (UNTRUSTED) can_block_ip == True, block allowed
+
+tests/test_network_graph.py::test_blast_radius_attacker PASSED           [ 67%]
+[ASSERTION OK] calculate_blast_radius("172.28.0.66") == {"172.28.0.20"}
+
+tests/test_network_graph.py::test_blast_radius_client PASSED             [ 68%]
+[ASSERTION OK] calculate_blast_radius("172.28.0.10") == {"172.28.0.20"}
+
+tests/test_orchestrator.py::test_policy_schema_conformance [SCHEMA VALID] Key 'policy_id' present
+[SCHEMA VALID] Key 'target_attacker_mac' matches MAC regex
+[SCHEMA VALID] 'ipsec_configuration.key_material_hex' length == 72 characters
+PASSED        [ 69%]
+tests/test_orchestrator.py::test_key_material_hex_length PASSED          [ 70%]
+tests/test_orchestrator.py::test_deterministic_policy_schema_valid PASSED [ 71%]
+tests/test_orchestrator.py::test_attacker_mac_never_overwritten_by_llm PASSED [ 72%]
+tests/test_orchestrator.py::test_validator_catches_invalid_schema PASSED [ 73%]
+tests/test_orchestrator.py::test_validator_catches_forbidden_commands PASSED [ 74%]
+tests/test_orchestrator.py::test_validator_provider_fallback PASSED      [ 75%]
+tests/test_orchestrator.py::test_validator_retry_loop_success PASSED     [ 76%]
+tests/test_orchestrator.py::test_validator_retry_loop_exhausted PASSED   [ 77%]
+tests/test_orchestrator.py::test_defense_preview_preserves_monitor_only_and_protected_sources PASSED [ 78%]
+tests/test_packet_engine.py::test_icmp_redirect_detection PASSED         [ 79%]
+tests/test_packet_engine.py::test_rogue_dhcp_detection PASSED            [ 80%]
+tests/test_packet_engine.py::test_mac_flood_detection PASSED             [ 81%]
+tests/test_packet_engine.py::test_udp_flood_detection PASSED             [ 82%]
+tests/test_packet_engine.py::test_entropy_calculation PASSED             [ 83%]
+tests/test_packet_engine.py::test_arp_invariant_detection PASSED         [ 84%]
+tests/test_packet_engine.py::test_tcp_sequence_drift PASSED              [ 85%]
+tests/test_packet_engine.py::test_seq_drift_same_direction_65k_jump PASSED [ 86%]
+tests/test_packet_engine.py::test_entropy_spike_delta_seq_is_zero PASSED [ 87%]
+tests/test_packet_engine.py::test_no_drift_without_dupacks PASSED        [ 88%]
+tests/test_replay.py::test_fixture_replay[ICMP_REDIRECT_POISON-T1557] PASSED [ 89%]
+tests/test_replay.py::test_fixture_replay[DNS_SPOOF_MITM-T1557] PASSED   [ 90%]
+tests/test_replay.py::test_fixture_replay[ROGUE_DHCP_MITM-T1557.003] PASSED [ 91%]
+tests/test_replay.py::test_fixture_replay[MAC_FLOOD_CAM_OVERFLOW-T1498] PASSED [ 92%]
+tests/test_replay.py::test_fixture_replay[UDP_FLOOD-T1498.001] PASSED    [ 93%]
+tests/test_replay.py::test_missing_fixture_includes_path PASSED          [ 94%]
+tests/test_replay.py::test_invalid_fixture_reports_missing_fields_and_out_of_lab_addresses PASSED [ 95%]
+tests/test_replay.py::test_dashboard_replay_shows_badge_and_missing_fixture PASSED [ 96%]
+tests/test_verifier.py::test_automatic_rollback [INJECT FAULT] Synthetic probe timeout simulated (> 2000ms)
+[ROLLBACK] Flushed XFRM states and ebtables rules
+[VERIFY CLEAN] ip xfrm state count == 0
+PASSED                   [ 97%]
+tests/test_verifier.py::test_probe_success_below_threshold PASSED        [ 98%]
+tests/test_verifier.py::test_packet_loss_triggers_rollback PASSED        [ 99%]
+tests/test_verifier.py::test_async_probe_success PASSED                  [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.14/site-packages/chromadb/telemetry/opentelemetry/__init__.py:128
+  /home/pranav/aegisnet-ai/.venv/lib/python3.14/site-packages/chromadb/telemetry/opentelemetry/__init__.py:128: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    if asyncio.iscoroutinefunction(f):
+
+tests/test_dashboard_widgets.py: 10 warnings
+  /home/pranav/aegisnet-ai/.venv/lib/python3.14/site-packages/plotly/io/_json.py:556: UserWarning: Discarding nonzero nanoseconds in conversion.
+    obj = obj.to_pydatetime()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============== 100 passed, 1 deselected, 11 warnings in 11.87s ================
+```
+
+</details>
+
+All five fixtures displayed their Replay (no live traffic) badge, incident ID and monitor-only dry-run decision in one dashboard session. Existing ARP and TCP tests passed. The unchanged monitor-only gate denies kernel enforcement for these detectors before any defense policy is generated, so there is no policy or kernel command preview to validate. The regression run excluded the live attack-and-remediation test.
+
+Comparison Verdict: Open. The tested fixture loading, alert normalization and monitor-only behavior pass. Defense-policy generation and the unfiltered regression remain unverified.
+
+
+## Deterministic extended defense verification
+
+- [ ] Original extended defense acceptance criteria complete.
+
+Expected Output
+
+All five replay fixtures yield a validated allowlisted action and a dry-run preview with zero subprocess calls. Benign observations yield no mitigation. Invalid rates and protected IPs are rejected. All tests pass in the full regression suite.
+
+Actual Output
+
+<details>
+<summary>Targeted defense tests</summary>
+
+```text
+$ .venv/bin/python -m pytest tests/test_defenses.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /home/pranav/aegisnet-ai/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/pranav/aegisnet-ai
+plugins: asyncio-1.4.0, anyio-4.15.1, langsmith-0.14.11
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 13 items
+
+tests/test_defenses.py::test_defense_from_fixture[ICMP_REDIRECT_POISON-SYSCTL_SET-layer3_state-claimed_gateway-172.28.0.1] PASSED [  7%]
+tests/test_defenses.py::test_defense_from_fixture[DNS_SPOOF_MITM-EBTABLES_DROP_UDP_SRC_PORT-dns_state-dns_answer_mismatch-False] PASSED [ 15%]
+tests/test_defenses.py::test_defense_from_fixture[ROGUE_DHCP_MITM-EBTABLES_DROP_UDP_SRC_PORT-dhcp_state-rogue_offer_detected-False] PASSED [ 23%]
+tests/test_defenses.py::test_defense_from_fixture[MAC_FLOOD_CAM_OVERFLOW-EBTABLES_RATE_LIMIT_NEW_MACS-layer2_state-unique_macs_per_second-200] PASSED [ 30%]
+tests/test_defenses.py::test_defense_from_fixture[UDP_FLOOD-IPTABLES_HASHLIMIT_UDP-layer4_state-packets_per_second-50] PASSED [ 38%]
+tests/test_defenses.py::test_bad_rate_rejected_before_command PASSED     [ 46%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.1] PASSED [ 53%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.20] PASSED [ 61%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.10] PASSED [ 69%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.2] PASSED [ 76%]
+tests/test_defenses.py::test_aggregate_udp_policy_targets_only_unprotected_lab_sources PASSED [ 84%]
+tests/test_defenses.py::test_unknown_class_reports_no_defense_and_legacy_enforcer_rejects_extended_policies PASSED [ 92%]
+tests/test_defenses.py::test_dashboard_routes_live_observation_to_dry_run PASSED [100%]
+
+============================== 13 passed in 1.41s ==============================
+```
+
+</details>
+
+<details>
+<summary>Offline regression suite</summary>
+
+```text
+$ .venv/bin/python -m pytest tests/ -v -m 'not integration'
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /home/pranav/aegisnet-ai/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/pranav/aegisnet-ai
+plugins: asyncio-1.4.0, anyio-4.15.1, langsmith-0.14.11
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 114 items / 1 deselected / 113 selected
+
+tests/test_bootstrap_rules.py::test_bootstrap_nonexistent_dir_fails_loudly PASSED [  0%]
+tests/test_bootstrap_rules.py::test_bootstrap_empty_dir_fails_loudly PASSED [  1%]
+tests/test_bootstrap_rules.py::test_bootstrap_ingests_valid_rules PASSED [  2%]
+tests/test_bootstrap_rules.py::test_presourced_rules_directory_integrity PASSED [  3%]
+tests/test_bootstrap_rules.py::test_icmp_redirect_rules PASSED           [  4%]
+tests/test_bootstrap_rules.py::test_rogue_dhcp_rules PASSED              [  5%]
+tests/test_dashboard_widgets.py::test_metric_panel_selection PASSED      [  6%]
+tests/test_dashboard_widgets.py::test_scorecard_per_class PASSED         [  7%]
+tests/test_dashboard_widgets.py::test_mttr_matches_policy_and_alert PASSED [  7%]
+tests/test_dashboard_widgets.py::test_replay_shows_defender_decision_without_live_enforcement PASSED [  8%]
+tests/test_defenses.py::test_defense_from_fixture[ICMP_REDIRECT_POISON-SYSCTL_SET-layer3_state-claimed_gateway-172.28.0.1] PASSED [  9%]
+tests/test_defenses.py::test_defense_from_fixture[DNS_SPOOF_MITM-EBTABLES_DROP_UDP_SRC_PORT-dns_state-dns_answer_mismatch-False] PASSED [ 10%]
+tests/test_defenses.py::test_defense_from_fixture[ROGUE_DHCP_MITM-EBTABLES_DROP_UDP_SRC_PORT-dhcp_state-rogue_offer_detected-False] PASSED [ 11%]
+tests/test_defenses.py::test_defense_from_fixture[MAC_FLOOD_CAM_OVERFLOW-EBTABLES_RATE_LIMIT_NEW_MACS-layer2_state-unique_macs_per_second-200] PASSED [ 12%]
+tests/test_defenses.py::test_defense_from_fixture[UDP_FLOOD-IPTABLES_HASHLIMIT_UDP-layer4_state-packets_per_second-50] PASSED [ 13%]
+tests/test_defenses.py::test_bad_rate_rejected_before_command PASSED     [ 14%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.1] PASSED [ 15%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.20] PASSED [ 15%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.10] PASSED [ 16%]
+tests/test_defenses.py::test_protected_ip_cannot_be_blocked[172.28.0.2] PASSED [ 17%]
+tests/test_defenses.py::test_aggregate_udp_policy_targets_only_unprotected_lab_sources PASSED [ 18%]
+tests/test_defenses.py::test_unknown_class_reports_no_defense_and_legacy_enforcer_rejects_extended_policies PASSED [ 19%]
+tests/test_defenses.py::test_dashboard_routes_live_observation_to_dry_run PASSED [ 20%]
+tests/test_diverse_ranker.py::test_extract_metric_value_flat_and_nested PASSED [ 21%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_operators PASSED [ 22%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_multiple_conditions PASSED [ 23%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_missing_metric_returns_false PASSED [ 23%]
+tests/test_diverse_ranker.py::test_evaluate_symbolic_predicate_malformed_conditions_returns_false PASSED [ 24%]
+tests/test_diverse_ranker.py::test_partition_by_class PASSED             [ 25%]
+tests/test_diverse_ranker.py::test_downsample_diverse_round_robin PASSED [ 26%]
+tests/test_diverse_ranker.py::test_filter_by_predicate PASSED            [ 27%]
+tests/test_dns_workload.py::test_internal_hostname_resolves_to_target_server PASSED [ 28%]
+tests/test_dns_workload.py::test_dns_returns_no_address_for_other_queries[unknown.aegisnet.local.-A-5] PASSED [ 29%]
+tests/test_dns_workload.py::test_dns_returns_no_address_for_other_queries[internal.aegisnet.local.-AAAA-0] PASSED [ 30%]
+tests/test_dns_workload.py::test_dns_ignores_invalid_datagrams_and_responses PASSED [ 30%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[ARP_POISON_MITM-None-02:42:ac:1c:00:42] PASSED [ 31%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[TCP_SESSION_HIJACK-172.28.0.10-None] PASSED [ 32%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[ICMP_REDIRECT_POISON-172.28.0.20-None] PASSED [ 33%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[DNS_SPOOF_MITM-172.28.0.20-None] PASSED [ 34%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[ROGUE_DHCP_MITM-172.28.0.20-02:42:ac:1c:00:42] PASSED [ 35%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[MAC_FLOOD_CAM_OVERFLOW-None-None] PASSED [ 36%]
+tests/test_event_normalizer.py::test_real_sensor_evidence[UDP_FLOOD-None-None] PASSED [ 37%]
+tests/test_event_normalizer.py::test_unknown_engine_raises PASSED        [ 38%]
+tests/test_event_normalizer.py::test_incremental_tail PASSED             [ 38%]
+tests/test_event_normalizer.py::test_unmapped_known_class_and_legacy_tcp_alias PASSED [ 39%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[attack_class] PASSED [ 40%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[behavior_summary] PASSED [ 41%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[confidence_rating] PASSED [ 42%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[forbidden_actions] PASSED [ 43%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[mandated_remediation] PASSED [ 44%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[rule_id] PASSED [ 45%]
+tests/test_experience_store.py::test_insert_missing_required_key_raises[symbolic_conditions] PASSED [ 46%]
+tests/test_experience_store.py::test_insert_non_dict_raises PASSED       [ 46%]
+tests/test_experience_store.py::test_insert_empty_rule_id_raises PASSED  [ 47%]
+tests/test_experience_store.py::test_insert_invalid_attack_class_raises PASSED [ 48%]
+tests/test_experience_store.py::test_insert_invalid_remediation_raises PASSED [ 49%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[-0.1] PASSED [ 50%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[1.05] PASSED [ 51%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[invalid] PASSED [ 52%]
+tests/test_experience_store.py::test_insert_invalid_confidence_rating_raises[None] PASSED [ 53%]
+tests/test_experience_store.py::test_insert_invalid_symbolic_conditions_raises PASSED [ 53%]
+tests/test_experience_store.py::test_insert_invalid_forbidden_actions_raises PASSED [ 54%]
+tests/test_experience_store.py::test_benign_spike_requires_monitor_only PASSED [ 55%]
+tests/test_experience_store.py::test_experience_store_initialization_defaults PASSED [ 56%]
+tests/test_experience_store.py::test_add_and_retrieve_rule PASSED        [ 57%]
+tests/test_experience_store.py::test_get_nonexistent_rule PASSED         [ 58%]
+tests/test_experience_store.py::test_diverse_retrieval PASSED            [ 59%]
+tests/test_experience_store.py::test_symbolic_predicate PASSED           [ 60%]
+[EVAL] Alert with delta_seq=50 rejected rule requiring delta_seq > 1460: V(x, Rk) == False
+[EVAL] Alert with delta_arp=1 accepted rule requiring delta_arp == 1: V(x, Rk) == True
+
+tests/test_kernel_xfrm.py::test_safety_rejects_protected_macs PASSED     [ 61%]
+tests/test_kernel_xfrm.py::test_validation_rejects_bad_mac PASSED        [ 61%]
+tests/test_kernel_xfrm.py::test_validation_rejects_bad_key_length PASSED [ 62%]
+tests/test_kernel_xfrm.py::test_validation_rejects_bad_spi PASSED        [ 63%]
+tests/test_kernel_xfrm.py::test_enforce_defense_policy_commands PASSED   [ 64%]
+tests/test_kernel_xfrm.py::test_rollback_commands PASSED                 [ 65%]
+tests/test_network_graph.py::test_gateway_protection PASSED              [ 66%]
+[ASSERTION OK] Target 172.28.0.1 (GATEWAY) flagged as immutable: can_block_ip == False
+
+tests/test_network_graph.py::test_client_protection PASSED               [ 67%]
+[ASSERTION OK] Target 172.28.0.10 (CLIENT) flagged as immutable: can_block_ip == False
+
+tests/test_network_graph.py::test_server_protection PASSED               [ 68%]
+[ASSERTION OK] Target 172.28.0.20 (SERVER) flagged as immutable: can_block_ip == False
+
+tests/test_network_graph.py::test_mac_based_rejection PASSED             [ 69%]
+[ASSERTION OK] Protected MACs (02:42:ac:1c:00:0a, 02:42:ac:1c:00:14, 02:42:ac:1c:00:01) rejected even if IP spoofed
+
+tests/test_network_graph.py::test_attacker_blockable PASSED              [ 69%]
+[ASSERTION OK] 172.28.0.66 (UNTRUSTED) can_block_ip == True, block allowed
+
+tests/test_network_graph.py::test_blast_radius_attacker PASSED           [ 70%]
+[ASSERTION OK] calculate_blast_radius("172.28.0.66") == {"172.28.0.20"}
+
+tests/test_network_graph.py::test_blast_radius_client PASSED             [ 71%]
+[ASSERTION OK] calculate_blast_radius("172.28.0.10") == {"172.28.0.20"}
+
+tests/test_orchestrator.py::test_policy_schema_conformance [SCHEMA VALID] Key 'policy_id' present
+[SCHEMA VALID] Key 'target_attacker_mac' matches MAC regex
+[SCHEMA VALID] 'ipsec_configuration.key_material_hex' length == 72 characters
+PASSED        [ 72%]
+tests/test_orchestrator.py::test_key_material_hex_length PASSED          [ 73%]
+tests/test_orchestrator.py::test_deterministic_policy_schema_valid PASSED [ 74%]
+tests/test_orchestrator.py::test_attacker_mac_never_overwritten_by_llm PASSED [ 75%]
+tests/test_orchestrator.py::test_validator_catches_invalid_schema PASSED [ 76%]
+tests/test_orchestrator.py::test_validator_catches_forbidden_commands PASSED [ 76%]
+tests/test_orchestrator.py::test_validator_provider_fallback PASSED      [ 77%]
+tests/test_orchestrator.py::test_validator_retry_loop_success PASSED     [ 78%]
+tests/test_orchestrator.py::test_validator_retry_loop_exhausted PASSED   [ 79%]
+tests/test_orchestrator.py::test_defense_preview_preserves_monitor_only_and_protected_sources PASSED [ 80%]
+tests/test_packet_engine.py::test_icmp_redirect_detection PASSED         [ 81%]
+tests/test_packet_engine.py::test_rogue_dhcp_detection PASSED            [ 82%]
+tests/test_packet_engine.py::test_mac_flood_detection PASSED             [ 83%]
+tests/test_packet_engine.py::test_udp_flood_detection PASSED             [ 84%]
+tests/test_packet_engine.py::test_entropy_calculation PASSED             [ 84%]
+tests/test_packet_engine.py::test_arp_invariant_detection PASSED         [ 85%]
+tests/test_packet_engine.py::test_tcp_sequence_drift PASSED              [ 86%]
+tests/test_packet_engine.py::test_seq_drift_same_direction_65k_jump PASSED [ 87%]
+tests/test_packet_engine.py::test_entropy_spike_delta_seq_is_zero PASSED [ 88%]
+tests/test_packet_engine.py::test_no_drift_without_dupacks PASSED        [ 89%]
+tests/test_replay.py::test_fixture_replay[ICMP_REDIRECT_POISON-T1557] PASSED [ 90%]
+tests/test_replay.py::test_fixture_replay[DNS_SPOOF_MITM-T1557] PASSED   [ 91%]
+tests/test_replay.py::test_fixture_replay[ROGUE_DHCP_MITM-T1557.003] PASSED [ 92%]
+tests/test_replay.py::test_fixture_replay[MAC_FLOOD_CAM_OVERFLOW-T1498] PASSED [ 92%]
+tests/test_replay.py::test_fixture_replay[UDP_FLOOD-T1498.001] PASSED    [ 93%]
+tests/test_replay.py::test_missing_fixture_includes_path PASSED          [ 94%]
+tests/test_replay.py::test_invalid_fixture_reports_missing_fields_and_out_of_lab_addresses PASSED [ 95%]
+tests/test_replay.py::test_dashboard_replay_shows_badge_and_missing_fixture PASSED [ 96%]
+tests/test_verifier.py::test_automatic_rollback [INJECT FAULT] Synthetic probe timeout simulated (> 2000ms)
+[ROLLBACK] Flushed XFRM states and ebtables rules
+[VERIFY CLEAN] ip xfrm state count == 0
+PASSED                   [ 97%]
+tests/test_verifier.py::test_probe_success_below_threshold PASSED        [ 98%]
+tests/test_verifier.py::test_packet_loss_triggers_rollback PASSED        [ 99%]
+tests/test_verifier.py::test_async_probe_success PASSED                  [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.14/site-packages/chromadb/telemetry/opentelemetry/__init__.py:128
+  /home/pranav/aegisnet-ai/.venv/lib/python3.14/site-packages/chromadb/telemetry/opentelemetry/__init__.py:128: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    if asyncio.iscoroutinefunction(f):
+
+tests/test_dashboard_widgets.py: 10 warnings
+  /home/pranav/aegisnet-ai/.venv/lib/python3.14/site-packages/plotly/io/_json.py:556: UserWarning: Discarding nonzero nanoseconds in conversion.
+    obj = obj.to_pydatetime()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================ 113 passed, 1 deselected, 11 warnings in 7.58s ================
+```
+
+</details>
+
+The validator, command blacklist and topology protection implementations are unchanged. Extended policies add optional typed mitigations and leave legacy MAC isolation, ARP repairs and IPsec fields inactive. The typed enforcer uses dry-run by default. The ARP and TCP regressions passed offline. No new or legacy defense was exercised live during this verification.
+
+The MAC flood preview caps frames from outside the configured MAC inventory. The available ebtables matches do not count distinct sources per second or protect Docker bridge learning directly. The frame-cap preview therefore remains disabled for live execution.
+
+Comparison Verdict: Open. All targeted dry-run checks passed. The full suite’s live attack-and-remediation case was deselected, and distinct-source rate enforcement is unverified.

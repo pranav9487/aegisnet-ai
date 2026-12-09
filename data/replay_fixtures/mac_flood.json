@@ -1,0 +1,23 @@
+{
+  "timestamp_utc": "2026-12-08T09:52:54.000Z",
+  "severity": "HIGH",
+  "entropy_metrics": {
+    "shannon_entropy": 0,
+    "entropy_delta_pct": 0
+  },
+  "replay": true,
+  "source": "fixture",
+  "alert_id": "ALERT-MACFLOOD-00000004",
+  "incident_id": "REPLAY-MAC-01",
+  "detection_engine": "MAC_FLOOD_INVARIANT",
+  "layer2_state": {
+    "unique_macs_per_second": 201,
+    "threshold": 200,
+    "flood_detected": true
+  },
+  "layer4_state": {
+    "protocol": "ETHERNET",
+    "delta_seq": 0,
+    "duplicate_acks": 0
+  }
+}

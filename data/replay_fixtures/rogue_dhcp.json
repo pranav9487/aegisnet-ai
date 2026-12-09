@@ -1,0 +1,33 @@
+{
+  "timestamp_utc": "2026-12-08T09:52:54.000Z",
+  "severity": "HIGH",
+  "entropy_metrics": {
+    "shannon_entropy": 0,
+    "entropy_delta_pct": 0
+  },
+  "replay": true,
+  "source": "fixture",
+  "alert_id": "ALERT-DHCP-00000003",
+  "incident_id": "REPLAY-DHCP-01",
+  "detection_engine": "DHCP_INVARIANT",
+  "layer2_state": {
+    "observed_mac": "02:42:ac:1c:00:42",
+    "expected_mac": "02:42:ac:1c:00:01",
+    "claimed_ip": "172.28.0.10",
+    "delta_arp": 0
+  },
+  "layer4_state": {
+    "protocol": "UDP",
+    "src_ip": "172.28.0.66",
+    "dst_ip": "172.28.0.10",
+    "src_port": 67,
+    "dst_port": 68,
+    "delta_seq": 0,
+    "duplicate_acks": 0
+  },
+  "dhcp_state": {
+    "offer_server_mac": "02:42:ac:1c:00:42",
+    "trusted_dhcp_server_mac": "02:42:ac:1c:00:01",
+    "rogue_offer_detected": true
+  }
+}

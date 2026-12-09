@@ -10,28 +10,57 @@ from src.sensor.observation_replay import SCENARIOS, replay
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_widgets_follow_live_alerts(tmp_path, monkeypatch):
+def test_metric_panel_selection(tmp_path, monkeypatch):
     path = tmp_path / "events.jsonl"
     monkeypatch.setenv("AEGIS_EVENTS_FILE", str(path))
     app = AppTest.from_file(str(ROOT / "src/ui/dashboard.py"), default_timeout=15)
-    for count, (attack, (engine, _)) in enumerate(SCENARIOS.items(), 1):
+    labels = ["ARP poisoning", "TCP session hijack", "ICMP redirect", "DNS spoofing",
+              "Rogue DHCP", "MAC flooding", "UDP flooding"]
+    for count, ((attack, (engine, _)), label) in enumerate(zip(SCENARIOS.items(), labels), 1):
         raw = next(a for a in replay(engine, True, random.Random(42)) if a["detection_engine"] == engine)
         with path.open("a") as stream:
             stream.write(json.dumps({"event_type": "alert", "data": raw}) + "\n")
         app.run()
         assert not app.exception
-        assert app.selectbox[1].options == ["Follow latest", *SCENARIOS]
+        assert app.selectbox(key="metric_class").options == ["Follow latest", *labels]
         assert app.dataframe[0].value.iloc[0]["Class"] == attack
         assert any(attack in c.value for c in app.caption)
-        assert any(attack in m.value for m in app.markdown)
+        assert any(f"**{label}**" == m.value for m in app.markdown)
+        fig = json.loads(app.get("plotly_chart")[0].proto.spec)
+        nodes = next(trace for trace in fig["data"] if trace.get("mode") == "markers+text")
+        assert any(f"<b>{label}</b>" in text for text in nodes["text"])
+        if attack == "MAC_FLOOD_CAM_OVERFLOW":
+            assert any("blue-ai-defender" in text and f"<b>{label}</b>" in text for text in nodes["text"])
         table = app.dataframe[1].value.set_index("Class")
         assert list(table.index) == list(SCENARIOS)
         assert table.loc[attack, "Alerts"] == 1
         assert table["Alerts"].sum() == count
         assert table["Live MTTR (ms)"].isna().all()
-    app.selectbox[1].select("ARP_POISON_MITM").run()
+    app.selectbox(key="metric_class").select("ARP_POISON_MITM").run()
     assert any("ARP binding mismatch" in c.value for c in app.caption)
     assert app.dataframe[1].value["Alerts"].sum() == 7
+    app.selectbox[2].select("UDP_FLOOD").run()
+    assert app.dataframe[0].value["Class"].tolist() == ["UDP_FLOOD"]
+    assert app.dataframe[1].value["Alerts"].sum() == 7
+
+
+def test_scorecard_per_class(tmp_path, monkeypatch):
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"classes": {
+        attack: {"trials": 20, "recall_pct": 95.0, "replay_mttd_ms": 1.5} for attack in SCENARIOS
+    }}))
+    monkeypatch.setenv("AEGIS_BENCHMARK_FILE", str(report))
+    monkeypatch.setenv("AEGIS_EVENTS_FILE", str(tmp_path / "empty.jsonl"))
+
+    app = AppTest.from_file(str(ROOT / "src/ui/dashboard.py")).run()
+    assert not app.exception
+    table = app.dataframe[0].value.set_index("Class")
+    assert table.index.tolist() == list(SCENARIOS)
+    assert table["Replay recall (%)"].tolist() == [95.0] * 7
+    assert table["Replay MTTD (ms)"].tolist() == [1.5] * 7
+    assert table["Live MTTR (ms)"].isna().all()
+    assert table["Replay token cost / incident"].tolist() == [0.0] * 7
+
 
 def test_mttr_matches_policy_and_alert(tmp_path, monkeypatch):
     path = tmp_path / "events.jsonl"

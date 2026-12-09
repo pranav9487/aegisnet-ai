@@ -84,6 +84,28 @@
       },
       "additionalProperties": false
     },
+    "mitigations": {
+      "type": "array",
+      "description": "Typed deterministic actions for the extended defense path.",
+      "items": {
+        "type": "object",
+        "required": ["action", "params"],
+        "properties": {
+          "action": {
+            "enum": [
+              "SYSCTL_SET",
+              "EBTABLES_DROP_SRC_MAC",
+              "EBTABLES_RATE_LIMIT_NEW_MACS",
+              "EBTABLES_DROP_UDP_SRC_PORT",
+              "IPTABLES_HASHLIMIT_UDP",
+              "STATIC_ARP_BIND"
+            ]
+          },
+          "params": { "type": "object" }
+        },
+        "additionalProperties": false
+      }
+    },
     "ttl_seconds": {
       "type": "integer",
       "minimum": 30,

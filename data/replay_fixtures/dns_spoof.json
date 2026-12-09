@@ -1,0 +1,30 @@
+{
+  "timestamp_utc": "2026-12-08T09:52:54.000Z",
+  "severity": "HIGH",
+  "entropy_metrics": {
+    "shannon_entropy": 0,
+    "entropy_delta_pct": 0
+  },
+  "replay": true,
+  "source": "fixture",
+  "alert_id": "ALERT-DNS-00000002",
+  "incident_id": "REPLAY-DNS-01",
+  "detection_engine": "DNS_INVARIANT",
+  "layer2_state": {},
+  "layer4_state": {
+    "protocol": "UDP",
+    "src_ip": "172.28.0.66",
+    "dst_ip": "172.28.0.10",
+    "src_port": 53,
+    "dst_port": 49152,
+    "delta_seq": 0,
+    "duplicate_acks": 0
+  },
+  "dns_state": {
+    "queried_host": "internal.aegisnet.local",
+    "trusted_ip": "172.28.0.20",
+    "observed_ip": "172.28.0.66",
+    "dns_answer_mismatch": true,
+    "duplicate_response_ids": 2
+  }
+}
