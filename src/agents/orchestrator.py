@@ -266,7 +266,16 @@ Output JSON only."""
             from src.events import emit_event
         except ImportError:
             from events import emit_event
-        emit_event("triage", "orchestrator", triage)
+        rule_ids = [
+            rule["rule_id"] for rule in experiences[:3]
+            if isinstance(rule, dict) and isinstance(rule.get("rule_id"), str)
+        ] if provider != "deterministic_fallback" else []
+        emit_event("triage", "orchestrator", {
+            **triage,
+            "alert_ref": telemetry.get("alert_id"),
+            "provider": provider,
+            "experience_rule_ids": rule_ids,
+        })
     except Exception:  # pragma: no cover — best-effort
         pass
 
@@ -746,8 +755,18 @@ class AegisNetOrchestrator:
                 raise ValueError("Pipeline produced no final_policy")
             return policy
 
-        return validate_with_retry(
+        policy = validate_with_retry(
             policy_generator=_generate,
             schema=self._schema,
             max_attempts=2,
         )
+        try:
+            from src.events import emit_event
+
+            emit_event("policy_validated", "orchestrator", {
+                "alert_ref": policy["alert_ref"],
+                "policy_id": policy["policy_id"],
+            })
+        except Exception:  # pragma: no cover — best-effort
+            pass
+        return policy

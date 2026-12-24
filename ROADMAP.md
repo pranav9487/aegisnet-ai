@@ -1144,3 +1144,20 @@ The validator, command blacklist and topology protection implementations are unc
 The MAC flood preview caps frames from outside the configured MAC inventory. The available ebtables matches do not count distinct sources per second or protect Docker bridge learning directly. The frame-cap preview therefore remains disabled for live execution.
 
 Comparison Verdict: Open. All targeted dry-run checks passed. The full suite’s live attack-and-remediation case was deselected, and distinct-source rate enforcement is unverified.
+
+## Incident Evidence and Recovery verification
+
+Expected output
+
+The dashboard shows selected alert evidence, matched rule predicates, an explanation of the defender decision, and only follow-up events linked to that alert. Replay outcomes are labeled dry runs.
+
+Actual output
+
+The browser displayed the UDP replay at 51 packets/s with four matching catalog rules. The DNS replay showed three rules. After switching back to UDP in the incident picker, the earlier evidence and dry-run outcome reappeared. The dashboard tests verified that the simulated failed probe and rollback trigger were linked only to the selected incident.
+
+```text
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+=============== 118 passed, 1 deselected, 11 warnings in 12.49s ================
+```
+
+The live attack-and-remediation integration case was deselected.

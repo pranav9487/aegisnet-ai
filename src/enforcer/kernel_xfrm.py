@@ -203,6 +203,7 @@ class KernelEnforcementEngine:
                 from events import emit_event
             emit_event("enforcement", "enforcer", {
                 "policy_id": policy_id,
+                "alert_ref": policy.get("alert_ref"),
                 "target_attacker_mac": target_mac,
                 "mac_isolation": True,
                 "ipsec_applied": bool(ipsec_cfg and ipsec_cfg.get("apply_ipsec", False)),

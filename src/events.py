@@ -6,7 +6,7 @@ file so the Streamlit UI can tail it without importing any backend module.
 Each event is one JSON line in /tmp/aegis_events.jsonl with the schema:
     {
         "ts":         "<ISO 8601 UTC timestamp>",
-        "event_type": "<alert|triage|policy|enforcement|health_check|rollback>",
+        "event_type": "<alert|triage|policy|policy_validated|enforcement|health_check|rollback>",
         "source":     "<sensor|orchestrator|enforcer|verifier>",
         "data":       { ... event-specific payload ... }
     }
@@ -61,7 +61,7 @@ def emit_event(
     Parameters
     ----------
     event_type : str
-        One of: alert, triage, policy, enforcement, health_check, rollback.
+        One of: alert, triage, policy, policy_validated, enforcement, health_check, rollback.
     source : str
         One of: sensor, orchestrator, enforcer, verifier.
     data : dict

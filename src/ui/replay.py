@@ -105,7 +105,7 @@ def preview_replay(event: dict) -> dict:
     decision = run_defense(event["raw_payload"])
     return {
         "status": decision["status"],
-        "reason": "The typed policy passed validation and was evaluated in dry-run mode.",
+        "reason": decision["reason"],
         "target_mac": None,
         "ipsec_proposed": False,
         "dry_run": decision["output"],

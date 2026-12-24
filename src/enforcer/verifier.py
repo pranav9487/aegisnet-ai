@@ -224,7 +224,13 @@ class ActiveHealthVerifier:
             True if health verification passed.
             False if health check failed and rollback was triggered.
         """
-        if simulated_latency_ms is not None or simulated_packet_loss:
+        simulated = simulated_latency_ms is not None or simulated_packet_loss
+        event_context = {
+            "policy_id": policy.get("policy_id") if policy else None,
+            "alert_ref": policy.get("alert_ref") if policy else None,
+            "probe_mode": "simulated" if simulated else "active",
+        }
+        if simulated:
             lat = simulated_latency_ms if simulated_latency_ms is not None else 0.0
             is_loss = simulated_packet_loss
             logger.info("[VERIFY] Evaluating synthetic probe: latency=%.1fms, loss=%s", lat, is_loss)
@@ -274,6 +280,7 @@ class ActiveHealthVerifier:
                 except ImportError:
                     from events import emit_event
                 emit_event("health_check", "verifier", {
+                    **event_context,
                     "passed": False,
                     "latency_ms": round(probe_result.latency_ms, 1),
                     "icmp_ok": probe_result.icmp_ok,
@@ -295,6 +302,7 @@ class ActiveHealthVerifier:
             except ImportError:
                 from events import emit_event
             emit_event("health_check", "verifier", {
+                **event_context,
                 "passed": True,
                 "latency_ms": round(probe_result.latency_ms, 1),
                 "icmp_ok": probe_result.icmp_ok,

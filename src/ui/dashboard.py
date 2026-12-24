@@ -32,6 +32,7 @@ from jsonschema import ValidationError
 from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
+from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 
 # ---------------------------------------------------------------------------
@@ -248,15 +249,21 @@ def ingest(feed: dict, record: dict) -> None:
             raw = alert["raw_payload"]
             try:
                 result = run_defense(raw)
-                if result["policy"]["mitigations"]:
-                    remember(feed.setdefault("mitigation_previews", OrderedDict()), raw["alert_id"], {
-                        "status": result["status"], "output": result["output"],
+                if ref := identifier(raw.get("alert_id")):
+                    remember(feed.setdefault("mitigation_previews", OrderedDict()), ref, {
+                        "status": result["status"], "output": result["output"], "reason": result["reason"],
                     })
                 details = result["output"]
             except (KeyError, OSError, ValueError, ValidationError) as exc:
                 details = f"Mitigation preview rejected · {exc}"
+                if ref := identifier(raw.get("alert_id")):
+                    remember(feed.setdefault("mitigation_previews", OrderedDict()), ref, {
+                        "status": "Mitigation preview rejected", "reason": "Policy or runtime validation failed.",
+                    })
             feed["trace"].append((raw.get("timestamp_utc", ""), "Mitigation preview", details))
         return
+    if evidence := incident_event(record):
+        feed.setdefault("incident_events", deque(maxlen=4096)).append(evidence)
     kind = record.get("event_type")
     data = record.get("data")
     if not isinstance(data, dict):
@@ -394,11 +401,99 @@ def response_status(feed: dict, alert: dict, replay_enabled: bool) -> str:
     if raw.get("alert_id") in feed["applied_alerts"]:
         return "Enforcement recorded"
     preview = feed.get("mitigation_previews", {}).get(raw.get("alert_id"))
-    if preview:
+    if preview and preview["status"] != "No mitigation proposed":
         return preview["status"]
     if is_monitor_only_alert(raw):
         return "Monitor only"
     return "No enforcement recorded"
+
+
+@st.cache_data(ttl=60)
+def load_incident_rules() -> list[dict]:
+    return load_rule_catalog(_REPO_ROOT / "data" / "raw_rules")
+
+
+def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> None:
+    st.subheader("Incident Evidence and Recovery")
+    if not alerts:
+        st.caption("Run a scenario or wait for a live alert to inspect its evidence.")
+        return
+
+    by_id = {}
+    for item in reversed(alerts):
+        ref = identifier(item["raw_payload"].get("alert_id"))
+        if ref:
+            by_id.setdefault(ref, item)
+
+    def incident_label(ref: str) -> str:
+        if ref == "Follow latest":
+            return ref
+        item = by_id[ref]
+        return f"{CLASS_LABELS[item['attack_class']]} · {item.get('incident_id', ref)}"
+
+    selection = st.selectbox(
+        "Incident", ["Follow latest", *by_id], format_func=incident_label,
+        key=f"incident_selection_{'replay' if replay_enabled else 'live'}",
+    )
+    alert = by_id[selection] if selection != "Follow latest" else alerts[-1]
+    raw = alert["raw_payload"]
+    ref = identifier(raw.get("alert_id"))
+    events = related_events(ref, feed.get("incident_events", ())) if not replay_enabled else []
+    preview_key = "replay_previews" if replay_enabled else "mitigation_previews"
+    preview = feed.get(preview_key, {}).get(ref)
+    origin = ("Saved fixture replay" if alert.get("replay") else "In-memory Docker simulation") if replay_enabled else "Live alert feed"
+
+    with st.container(border=True):
+        st.markdown(f"**{CLASS_LABELS[alert['attack_class']]}** · {alert['severity']} · {origin}")
+        st.caption(f"{alert.get('incident_id') or ref or 'Alert ID unavailable'} · {raw.get('timestamp_utc') or raw.get('timestamp') or 'Timestamp unavailable'}")
+        observation, decision = st.columns(2)
+        with observation:
+            st.markdown("**Alert evidence**")
+            value = alert["metric_value"]
+            st.write(f"{alert['metric_name']} · {value if value is not None else 'Unavailable'}")
+            st.caption(f"Source IP · {alert['src_ip'] or 'Unattributed'}  |  Source MAC · {alert['src_mac'] or 'Unattributed'}")
+        with decision:
+            st.markdown("**Defender decision**")
+            st.write(preview["status"] if preview else response_status(feed, alert, replay_enabled))
+            if preview and preview.get("reason"):
+                st.caption(preview["reason"])
+            elif not events:
+                st.caption("Waiting for a linked decision event.")
+            else:
+                policy = next((event for event in reversed(events) if event["kind"] == "policy"), None)
+                if policy and policy["details"]:
+                    st.caption(policy["details"])
+
+        catalog = load_incident_rules()
+        rules = matching_rules(alert, catalog)
+        with st.expander(f"Matched catalog rules ({len(rules)})", expanded=True):
+            st.caption("Predicates evaluated against this alert using the current rule catalog.")
+            if rules:
+                st.table(rules)
+            else:
+                st.caption("No matching rule in the current catalog." if catalog else "Rule catalog unavailable.")
+            recorded = list(dict.fromkeys(ref for event in events for ref in event["rule_ids"]))
+            if recorded:
+                st.text("Rules supplied to triage · " + ", ".join(recorded))
+            else:
+                st.caption("No triage rule IDs recorded for this incident.")
+
+        st.markdown("**Recovery and follow-up**")
+        if replay_enabled:
+            st.caption("Dry run only. Enforcement and recovery measurements are unavailable for this simulation.")
+        elif not any(event["kind"] in ("enforcement", "health_check", "rollback") for event in events):
+            st.caption("No linked enforcement, health check, or rollback recorded.")
+        if events:
+            st.table([{
+                "Time (UTC)": event["timestamp"] or "Unrecorded",
+                "Stage": event["stage"],
+                "Policy": event["policy_id"] or "—",
+                "Evidence": event["details"] or "Recorded by backend",
+            } for event in events])
+        plan = preview and (preview.get("dry_run") or preview.get("output"))
+        if plan:
+            with st.expander("Incident dry-run plan"):
+                st.code(plan, language=None)
 
 
 @st.fragment(run_every=None if replay_enabled else refresh)
@@ -416,7 +511,7 @@ def render_feed() -> None:
 
     if not replay_enabled and latest:
         plan = feed.get("mitigation_previews", {}).get(latest["raw_payload"].get("alert_id"))
-        if plan:
+        if plan and plan.get("output") and plan["status"] == "Mitigation planned":
             with st.expander("Latest mitigation dry run"):
                 st.code(plan["output"], language=None)
 
@@ -496,6 +591,7 @@ def render_feed() -> None:
             st.caption("No alerts match this detector.")
     else:
         st.caption("No alerts in this feed yet.")
+    render_incident(feed, alerts, replay_enabled)
     st.subheader("Per-class scorecard")
     try:
         report = json.loads(BENCHMARK_PATH.read_text())["classes"]
