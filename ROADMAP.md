@@ -1229,3 +1229,22 @@ $ .venv/bin/python -m pytest tests -v -m 'not integration'
 ```
 
 The live attack-and-remediation integration case was deselected.
+
+## Learn from Failed Responses verification
+
+### Expected Output
+
+A verifier-confirmed demo rollback appears in **Failure History** and persists across dashboard sessions. Repeating the same case and candidate policy recommends **MONITOR_ONLY** and cites the original failure. A case without a matching rollback has no memory-based recommendation. A healthy run creates no failure entry.
+
+### Actual Output
+
+The browser recorded a 2,500 ms high-latency rollback with a passing follow-up. After a page reload, **Run repeat case** cited the same failure ID and recommended **MONITOR_ONLY**. Repeating the packet-loss case showed no matching rollback. The isolated browser session saved one history row and did not create a live event log. Tests verified duplicate prevention, exact scenario and policy matching, persistence across dashboard sessions, and absence of command or enforcement calls.
+
+```text
+$ .venv/bin/python -m pytest tests/test_failure_history.py tests/test_recovery_demo.py -v
+========================= 6 passed, 1 warning in 2.88s =========================
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+=============== 132 passed, 1 deselected, 11 warnings in 11.28s ================
+```
+
+The live attack-and-remediation integration case was deselected.

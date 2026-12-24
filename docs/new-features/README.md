@@ -20,6 +20,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 - **How to use it** Open **Recovery and rollback demo** from the dashboard sidebar. Pick **High latency**, **Packet loss**, or **Healthy connection** under **Post-policy probe** and select **Run recovery demo**.
 - **Why use it** Show why the verifier removes a policy after a failed health check and keeps it when the check passes. The probes and recovery results are simulated. The demo requires no Docker services and keeps its results out of the live event feed.
 
+## Learn from Failed Responses
+
+- **What it does** Saves the recovery demo’s rollback history with the failure ID, probe evidence, and follow-up result. The repeat-case demo recommends **MONITOR_ONLY** when the same case and candidate policy match a saved rollback.
+- **How to use it** Run **High latency** or **Packet loss** in **Recovery and rollback demo**. Open **Failure History** from the sidebar, select the same case under **Case to repeat**, and click **Run repeat case**.
+- **Why use it** You can point to the earlier failure that changed the recommendation. History survives dashboard restarts in a local database. The repeat-case result is a preview for the recovery demo.
+
 ## Saved alert replay
 
 - **What it does** Loads sanitized alert summaries for ICMP redirect, DNS spoofing, rogue DHCP, MAC flooding, and UDP flooding.

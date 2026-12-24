@@ -13,6 +13,7 @@ SCENARIOS = {
     "Healthy connection": (55.0, False),
 }
 BASELINE_LATENCY_MS = 42.0
+DEMO_POLICY_ID = "DEMO-RECOVERY"
 
 
 class HealthCheck(TypedDict):
@@ -41,6 +42,7 @@ class RecoveryDemo:
     post_policy: HealthCheck
     follow_up: HealthCheck | None
     policy_active: bool
+    failure_id: str | None
     failure_confidence: float | None
 
 
@@ -61,7 +63,7 @@ def run_recovery_demo(scenario: str) -> RecoveryDemo:
 
     enforcer.policy_active = True
     verifier.verify_and_remediate(
-        policy={"policy_id": "DEMO-RECOVERY"},
+        policy={"policy_id": DEMO_POLICY_ID},
         simulated_latency_ms=latency_ms,
         simulated_packet_loss=packet_loss,
         event_sink=capture_health_check,
@@ -81,6 +83,7 @@ def run_recovery_demo(scenario: str) -> RecoveryDemo:
         post_policy=post_policy,
         follow_up=follow_up,
         policy_active=enforcer.policy_active,
+        failure_id=signatures[0]["rule_id"] if signatures else None,
         failure_confidence=signatures[0]["confidence_rating"] if signatures else None,
     )
 
@@ -95,7 +98,7 @@ def _check_row(stage: str, check: HealthCheck) -> dict[str, str]:
     }
 
 
-def render_recovery_demo() -> None:
+def render_recovery_demo() -> RecoveryDemo | None:
     """Show a repeatable, isolated recovery walkthrough in Streamlit."""
     st.subheader("Recovery and rollback demo")
     st.caption("Simulation only · uses in-memory policy state and synthetic probes.")
@@ -105,11 +108,12 @@ def render_recovery_demo() -> None:
             scenario = st.selectbox("Post-policy probe", list(SCENARIOS), key="recovery_scenario")
         with run_col:
             run = st.form_submit_button("Run recovery demo", type="primary")
-    if run:
-        st.session_state["recovery_demo_result"] = run_recovery_demo(scenario)
+    new_run = run_recovery_demo(scenario) if run else None
+    if new_run is not None:
+        st.session_state["recovery_demo_result"] = new_run
     result = st.session_state.get("recovery_demo_result")
     if result is None:
-        return
+        return None
 
     with st.container(border=True):
         st.markdown(f"**{result.scenario}** · automatic rollback above {result.threshold_ms:,.0f} ms or on probe failure")
@@ -133,4 +137,5 @@ def render_recovery_demo() -> None:
             ])
         st.table(rows)
         if result.failure_confidence is not None:
-            st.caption(f"Failure signature captured for this run · confidence {result.failure_confidence:.2f}")
+            st.caption(f"Failure signature captured for this run · {result.failure_id} · confidence {result.failure_confidence:.2f}")
+    return new_run

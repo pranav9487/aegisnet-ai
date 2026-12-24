@@ -46,6 +46,7 @@ def test_recovery_demo_uses_verifier_without_external_side_effects(
 def test_dashboard_runs_recovery_scenarios_without_mixing_live_feed(tmp_path, monkeypatch, block_side_effects):
     log = tmp_path / "events.jsonl"
     monkeypatch.setenv("AEGIS_EVENTS_FILE", str(log))
+    monkeypatch.setenv("AEGIS_FAILURE_HISTORY_FILE", str(tmp_path / "failures.db"))
     monkeypatch.setenv("AEGIS_SERA_ABLATION_FILE", str(tmp_path / "ablation.json"))
     app = AppTest.from_file(str(DASHBOARD)).run()
     assert any(link.value.startswith("[Recovery and rollback demo]") for link in app.sidebar.markdown)

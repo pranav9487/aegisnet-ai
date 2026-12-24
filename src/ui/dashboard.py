@@ -33,6 +33,7 @@ from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
+from src.ui.failure_history_view import render_failure_history
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.recovery_demo import render_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
@@ -52,6 +53,7 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
 ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROOT / "logs" / "sera_ablation.json"))
+FAILURE_HISTORY_PATH = Path(os.environ.get("AEGIS_FAILURE_HISTORY_FILE", _REPO_ROOT / "logs" / "recovery_failures.db"))
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
 EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
 
@@ -364,6 +366,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 with st.sidebar:
     st.header("AegisNet-AI")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
+    st.markdown("[Failure History](#failure-history)")
     if not replay_enabled:
         refresh = st.slider("Refresh interval (s)", 1, 10, 2)
         st.caption(f"Event log · {EVENTS_LOG_PATH.name}")
@@ -622,4 +625,5 @@ def render_feed() -> None:
 
 render_feed()
 render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)
-render_recovery_demo()
+new_recovery_run = render_recovery_demo()
+render_failure_history(FAILURE_HISTORY_PATH, new_recovery_run)
