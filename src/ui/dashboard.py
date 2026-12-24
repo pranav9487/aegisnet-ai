@@ -31,6 +31,7 @@ from jsonschema import ValidationError
 
 from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
+from src.ui.ablation_view import render_ablation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
@@ -49,6 +50,7 @@ st.set_page_config(
 # Constants / paths
 # ---------------------------------------------------------------------------
 TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
+ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROOT / "logs" / "sera_ablation.json"))
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
 EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
 
@@ -617,3 +619,4 @@ def render_feed() -> None:
 
 
 render_feed()
+render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)

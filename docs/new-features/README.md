@@ -34,14 +34,16 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 ## SERA-IDS ablation benchmark
 
-- **What it does** Compares rule-only matching, vector top‑k, and class-diverse retrieval with symbolic verification on the same labeled telemetry and benign controls.
+- **What it does** Shows rule-only matching, vector top-k, and SERA-IDS side by side on the same labeled cases. The comparison covers shortlist coverage, classification, response accuracy, safety checks, and latency.
 - **How to use it** Run the following command from the repository root with the project’s embedding model already cached.
 
   ```bash
   .venv/bin/python -m tests.sera_ablation --report logs/sera_ablation.json
   ```
 
-- **Why use it** You can see how each stage affects relevant rule coverage, classification, response recommendations, abstentions, and latency. The report includes the selected rule IDs and the guard decision for each case. The benchmark uses synthetic telemetry and evaluates recommendations offline.
+  Then open **SERA-IDS ablation benchmark** near the bottom of the SOC dashboard. Select **Reload ablation report** after generating a new report.
+
+- **Why use it** Use **Comparison metric** to switch the chart, then open **Compare by class and case** to see precision, recall, retained rules, and guard decisions for an individual case. This helps explain why the methods recommend different responses. The benchmark evaluates recommendations offline using synthetic telemetry.
 
 ## Per-class benchmark scorecard
 

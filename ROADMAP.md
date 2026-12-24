@@ -1191,3 +1191,22 @@ $ .venv/bin/python -m pytest tests -v -m 'not integration'
 ```
 
 The live attack-and-remediation integration case was deselected.
+
+## SERA-IDS ablation dashboard verification
+
+### Expected Output
+
+The dashboard reads the saved benchmark report, compares all three methods, and lets the user switch metrics and inspect per-class and per-case results. A missing or invalid report leaves the dashboard usable and shows a recovery message.
+
+### Actual Output
+
+The running dashboard displayed 29 shared cases and 80 rules. The response chart showed 29/29 for rule-only, 28/29 for vector top-k, and 19/29 for SERA-IDS. Selecting p95 latency changed the chart metric. Selecting UDP flooding updated the case to `udp-attributed-high-entropy` and showed the expected response `RATE_LIMIT`. The Streamlit tests verified the chart data, case evidence, and recovery after missing, invalid, and inconsistent reports.
+
+```text
+$ .venv/bin/python -m pytest tests/test_ablation_view.py -v
+========================= 2 passed, 1 warning in 2.66s =========================
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+=============== 126 passed, 1 deselected, 11 warnings in 13.84s ================
+```
+
+The live attack-and-remediation integration case was deselected.
