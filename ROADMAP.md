@@ -1248,3 +1248,31 @@ $ .venv/bin/python -m pytest tests -v -m 'not integration'
 ```
 
 The live attack-and-remediation integration case was deselected.
+
+## IPsec Evidence Panel verification
+
+### Expected Output
+
+**Check client request** sends one benign HTTP GET from the lab client to the target server. The panel shows the HTTP result next to key-redacted ESP counters before and after the request. It distinguishes missing associations and counter resets from measured increases.
+
+### Actual Output
+
+The browser connected to the running Docker lab and displayed **HTTP 200 · 1.69 ms** alongside **No ESP security associations were observed for the lab pair**. A separate Streamlit check used the project HTTP workload and real kernel ESP associations in two disposable Linux network namespaces. The isolated test produced the following output.
+
+```text
+HTTP 200 · 1.08 ms
+      Direction  Packets Δ  Bytes Δ        SPI      Mode
+Client → Server          5      248 0x00001001 transport
+Server → Client          5      334 0x00001002 transport
+```
+
+The check did not change IPsec configuration in the running Docker lab.
+
+```text
+$ .venv/bin/python -m pytest tests/test_ipsec_evidence.py -v
+========================= 3 passed, 1 warning in 1.80s =========================
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+=============== 135 passed, 1 deselected, 11 warnings in 16.94s ================
+```
+
+The live attack-and-remediation integration case was deselected.

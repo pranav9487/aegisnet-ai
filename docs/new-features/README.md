@@ -26,6 +26,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 - **How to use it** Run **High latency** or **Packet loss** in **Recovery and rollback demo**. Open **Failure History** from the sidebar, select the same case under **Case to repeat**, and click **Run repeat case**.
 - **Why use it** You can point to the earlier failure that changed the recommendation. History survives dashboard restarts in a local database. The repeat-case result is a preview for the recovery demo.
 
+## IPsec Evidence Panel
+
+- **What it does** Shows a client-to-server HTTP result and the before-and-after ESP packet and byte counts for each direction, with the SPI and IPsec mode.
+- **How to use it** Start the Docker lab, open **IPsec Evidence Panel** from the dashboard sidebar, and click **Check client request**. Run it while the lab peers have an active IPsec setup to see counter changes.
+- **Why use it** You can show service reachability alongside kernel evidence of protected traffic. The panel reports when no ESP associations exist. The counters cover all traffic on those associations during the check.
+
 ## Saved alert replay
 
 - **What it does** Loads sanitized alert summaries for ICMP redirect, DNS spoofing, rogue DHCP, MAC flooding, and UDP flooding.
