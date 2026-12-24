@@ -34,6 +34,7 @@ from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.recovery_demo import render_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 
 # ---------------------------------------------------------------------------
@@ -362,6 +363,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 
 with st.sidebar:
     st.header("AegisNet-AI")
+    st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
     if not replay_enabled:
         refresh = st.slider("Refresh interval (s)", 1, 10, 2)
         st.caption(f"Event log · {EVENTS_LOG_PATH.name}")
@@ -620,3 +622,4 @@ def render_feed() -> None:
 
 render_feed()
 render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)
+render_recovery_demo()

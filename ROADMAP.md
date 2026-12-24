@@ -1210,3 +1210,22 @@ $ .venv/bin/python -m pytest tests -v -m 'not integration'
 ```
 
 The live attack-and-remediation integration case was deselected.
+
+## Recovery and rollback demo verification
+
+### Expected Output
+
+The dashboard shows baseline health, policy application in memory, and the post-policy check. High latency and packet loss trigger rollback and a follow-up check. A healthy result keeps the demo policy. The demonstration runs with synthetic probes and writes no events to the live feed.
+
+### Actual Output
+
+The browser showed the high-latency probe fail at 2,500 ms, followed by **Automatic rollback** and a passing 42 ms check. The 55 ms packet-loss case also rolled back after failed ICMP and HTTP checks. The healthy 55 ms case kept the policy. Tests verified that the demo made no subprocess calls, initialized no kernel enforcer, and published no events to the shared log.
+
+```text
+$ .venv/bin/python -m pytest tests/test_recovery_demo.py tests/test_verifier.py tests/test_incident_evidence.py -v
+======================== 13 passed, 1 warning in 1.88s =========================
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+================ 130 passed, 1 deselected, 11 warnings in 9.24s ================
+```
+
+The live attack-and-remediation integration case was deselected.

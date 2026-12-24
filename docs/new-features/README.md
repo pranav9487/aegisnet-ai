@@ -14,6 +14,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 - **How to use it** Find **Incident Evidence and Recovery** below **Recent alerts**. Select an incident or keep **Follow latest** enabled. Open **Matched catalog rules** to see each rule ID, condition, and observed value.
 - **Why use it** You can explain an incident from the observation through the response. The view identifies catalog matches, separately lists any rule IDs recorded by triage, and shows health checks or rollback when they are linked to that incident.
 
+## Recovery and rollback demo
+
+- **What it does** Runs the health verifier against a demo policy in memory. The timeline shows baseline health, the post-policy check, and rollback with a follow-up check when needed.
+- **How to use it** Open **Recovery and rollback demo** from the dashboard sidebar. Pick **High latency**, **Packet loss**, or **Healthy connection** under **Post-policy probe** and select **Run recovery demo**.
+- **Why use it** Show why the verifier removes a policy after a failed health check and keeps it when the check passes. The probes and recovery results are simulated. The demo requires no Docker services and keeps its results out of the live event feed.
+
 ## Saved alert replay
 
 - **What it does** Loads sanitized alert summaries for ICMP redirect, DNS spoofing, rogue DHCP, MAC flooding, and UDP flooding.

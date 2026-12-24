@@ -154,7 +154,7 @@ class ActiveHealthVerifier:
 
     def execute_rollback(self) -> None:
         """Execute atomic rollback flushing XFRM and isolation rules."""
-        logger.warning("[ROLLBACK] Initiating atomic rollback of all kernel enforcements")
+        logger.warning("[ROLLBACK] Starting enforcement rollback")
 
         if self.enforcer and hasattr(self.enforcer, "rollback"):
             self.enforcer.rollback()
@@ -165,7 +165,7 @@ class ActiveHealthVerifier:
             self._run_cmd(["ebtables", "-F"])
             self._run_cmd(["arptables", "-F"])
 
-        logger.info("[ROLLBACK] Flushed XFRM states and ebtables rules")
+        logger.info("[ROLLBACK] Enforcement rollback call completed")
 
     def record_failure_signature(
         self,
@@ -212,6 +212,8 @@ class ActiveHealthVerifier:
         policy: Optional[Dict[str, Any]] = None,
         simulated_latency_ms: Optional[float] = None,
         simulated_packet_loss: bool = False,
+        *,
+        event_sink: Optional[Callable[[str, str, Dict[str, Any]], None]] = None,
     ) -> bool:
         """Verify network health; trigger automatic rollback on latency > 2000ms or loss.
 
@@ -219,6 +221,7 @@ class ActiveHealthVerifier:
             policy: The defense policy currently applied.
             simulated_latency_ms: Optional synthetic latency injection for testing.
             simulated_packet_loss: Optional synthetic packet loss flag for testing.
+            event_sink: Optional destination for health events. Defaults to the shared event log.
 
         Returns:
             True if health verification passed.
@@ -254,62 +257,46 @@ class ActiveHealthVerifier:
                     error=str(exc),
                 )
 
-        # Check health conditions:
-        # Failure if latency > 2000ms or packet loss / probe failure
-        if probe_result.latency_ms > self.rollback_threshold_ms or not probe_result.success:
+        failed = probe_result.latency_ms > self.rollback_threshold_ms or not probe_result.success
+        if failed:
             logger.warning(
-                "[VERIFY] Health check FAILED (latency=%.1fms > %.1fms or loss). Triggering automatic rollback.",
+                "[VERIFY] Health check FAILED (latency=%.1fms, limit=%.1fms, icmp_ok=%s, http_ok=%s). "
+                "Triggering automatic rollback.",
                 probe_result.latency_ms,
                 self.rollback_threshold_ms,
+                probe_result.icmp_ok,
+                probe_result.http_ok,
             )
-            # 1. Execute atomic rollback
             self.execute_rollback()
-
-            # 2. Notify EAA and record failure signature with theta < 0.50
             self.record_failure_signature(
                 policy=policy,
-                reason=probe_result.error or f"Latency {probe_result.latency_ms:.1f}ms exceeded 2000ms threshold",
+                reason=probe_result.error or f"Latency {probe_result.latency_ms:.1f}ms exceeded "
+                f"{self.rollback_threshold_ms:g}ms threshold",
                 latency_ms=probe_result.latency_ms,
                 theta=0.20,
             )
+        else:
+            logger.info("[VERIFY] Health check PASSED (latency=%.1fms)", probe_result.latency_ms)
 
-            # Emit health_check failure event to shared event bus
+        event = {
+            **event_context,
+            "passed": not failed,
+            "latency_ms": round(probe_result.latency_ms, 1),
+            "icmp_ok": probe_result.icmp_ok,
+            "http_ok": probe_result.http_ok,
+            "rollback_triggered": failed,
+        }
+        if failed:
+            event["error"] = probe_result.error
+        if event_sink is not None:
+            event_sink("health_check", "verifier", event)
+        else:
             try:
                 try:
                     from src.events import emit_event
                 except ImportError:
                     from events import emit_event
-                emit_event("health_check", "verifier", {
-                    **event_context,
-                    "passed": False,
-                    "latency_ms": round(probe_result.latency_ms, 1),
-                    "icmp_ok": probe_result.icmp_ok,
-                    "http_ok": probe_result.http_ok,
-                    "error": probe_result.error,
-                    "rollback_triggered": True,
-                })
+                emit_event("health_check", "verifier", event)
             except Exception:  # pragma: no cover — best-effort
                 pass
-
-            return False
-
-        logger.info("[VERIFY] Health check PASSED (latency=%.1fms <= 500ms)", probe_result.latency_ms)
-
-        # Emit health_check success event to shared event bus
-        try:
-            try:
-                from src.events import emit_event
-            except ImportError:
-                from events import emit_event
-            emit_event("health_check", "verifier", {
-                **event_context,
-                "passed": True,
-                "latency_ms": round(probe_result.latency_ms, 1),
-                "icmp_ok": probe_result.icmp_ok,
-                "http_ok": probe_result.http_ok,
-                "rollback_triggered": False,
-            })
-        except Exception:  # pragma: no cover — best-effort
-            pass
-
-        return True
+        return not failed
