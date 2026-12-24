@@ -1161,3 +1161,33 @@ $ .venv/bin/python -m pytest tests -v -m 'not integration'
 ```
 
 The live attack-and-remediation integration case was deselected.
+
+## SERA-IDS ablation benchmark verification
+
+### Expected Output
+
+Compare rule-only matching, vector top-k, and class-diverse retrieval with symbolic verification on the same labeled cases. Report shortlist coverage, predicate compatibility, classification, recommendations before and after topology checks, and decision latency. The benchmark runs offline and records per-case results in JSON.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m tests.sera_ablation --seed 42 --report logs/sera_ablation.json
+SERA-IDS ablation | 29 cases | 80 rules
+Vector shortlist K=5 | SERA-IDS pool P=20, K=5
+Synthetic held-out telemetry. Recommendations and topology guard decisions only.
+Variant              Class hit@K  Compatible    Top-1  Proposal  Guarded  Protected  Wrong active     p95 ms
+rule_only                 29/29       29/29    29/29     24/29    29/29           3             0      0.461
+vector_top_k              25/29       23/29    21/29     24/29    28/29           3             0     15.348
+diverse_symbolic          29/29       19/29    19/29     15/29    19/29           2             0     14.809
+Protected counts rejected recommendations. Wrong active counts incorrect active recommendations after the guard.
+Detailed report saved to logs/sera_ablation.json
+```
+
+SERA-IDS included the expected class in all 29 shortlists and abstained on ten cases after symbolic verification. Rule-only produced the most correct guarded recommendations on these synthetic cases. The benchmark measures retrieval and response recommendations. Measuring detector accuracy and live remediation requires separate evaluation.
+
+```text
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+================ 124 passed, 1 deselected, 11 warnings in 7.93s ================
+```
+
+The live attack-and-remediation integration case was deselected.

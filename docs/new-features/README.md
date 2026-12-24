@@ -1,0 +1,57 @@
+# AegisNet-AI new features
+
+Start the dashboard from the repository root with the project’s Python environment.
+
+```bash
+.venv/bin/python -m streamlit run src/ui/dashboard.py
+```
+
+Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with the frontend alone. Live monitoring and the ARP and TCP simulations require the Docker lab.
+
+## Incident Evidence and Recovery
+
+- **What it does** Shows the selected alert, its measured value, matching rule predicates, the defender’s explanation, and linked policy and recovery events.
+- **How to use it** Find **Incident Evidence and Recovery** below **Recent alerts**. Select an incident or keep **Follow latest** enabled. Open **Matched catalog rules** to see each rule ID, condition, and observed value.
+- **Why use it** You can explain an incident from the observation through the response. The view identifies catalog matches, separately lists any rule IDs recorded by triage, and shows health checks or rollback when they are linked to that incident.
+
+## Saved alert replay
+
+- **What it does** Loads sanitized alert summaries for ICMP redirect, DNS spoofing, rogue DHCP, MAC flooding, and UDP flooding.
+- **How to use it** Choose one of those scenarios in **Docker detector simulation** and click **Simulate attack**. Look for **Replay (no live traffic)** and the `REPLAY-` incident ID.
+- **Why use it** You can repeat a consistent demo of the detector evidence and proposed response without generating network traffic.
+
+## Deterministic defense previews
+
+- **What it does** Produces validated, allowlisted mitigation plans for eligible alerts from the five newer detectors. The dashboard evaluates them in dry-run mode.
+- **How to use it** Replay a scenario such as **UDP flooding** and look for the `DRY RUN` plan in **Defender preview**. For an earlier replay, select its incident and expand **Incident dry-run plan**.
+- **Why use it** You can review the response and the checks that limit its scope before relying on a defense. The MAC-flood preview shows a cap on frames from unlisted MAC addresses.
+
+## Live monitoring and detector metrics
+
+- **What it does** Displays alerts across the seven detector classes with a topology badge, class-specific metrics, and an alert history with ATT&CK tags.
+- **How to use it** Start the passive sensor in the Docker lab and turn **Show replay results** off. Keep **Metric panel** on **Follow latest**, or pick a class and filter **Recent alerts**.
+- **Why use it** You can quickly see which detector fired and inspect the measurement behind the alert. Aggregate flood alerts appear on the node that observed them.
+
+## SERA-IDS ablation benchmark
+
+- **What it does** Compares rule-only matching, vector top‑k, and class-diverse retrieval with symbolic verification on the same labeled telemetry and benign controls.
+- **How to use it** Run the following command from the repository root with the project’s embedding model already cached.
+
+  ```bash
+  .venv/bin/python -m tests.sera_ablation --report logs/sera_ablation.json
+  ```
+
+- **Why use it** You can see how each stage affects relevant rule coverage, classification, response recommendations, abstentions, and latency. The report includes the selected rule IDs and the guard decision for each case. The benchmark uses synthetic telemetry and evaluates recommendations offline.
+
+## Per-class benchmark scorecard
+
+- **What it does** Displays replay trials, recall, and detection time by class. Live remediation time appears when the log links an alert to an enforcement event.
+- **How to use it** Generate the report from the repository root and open **Per-class scorecard**.
+
+  ```bash
+  .venv/bin/python tests/benchmark_suite.py --attack-classes all --trials 20 --report logs/extended_benchmark.json
+  ```
+
+- **Why use it** You can inspect detector coverage by class and point to measured results when presenting a demo.
+
+See the [project roadmap](../../ROADMAP.md) for verification results and open milestones.
