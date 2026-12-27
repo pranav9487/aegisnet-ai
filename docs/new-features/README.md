@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## AI Decision Review and Feedback
+
+- **What it does** Lets you assess a recorded triage classification, a policy proposal or a deterministic preview. The panel shows the incident evidence, recorded triage confidence when available and feedback on similar decisions.
+- **How to use it** Replay **DNS spoofing** or select an incident under **Incident Evidence and Recovery**. Open **AI Decision Review** in the sidebar, choose an assessment and click **Save feedback**. Use **Saved reviews** to correct a verdict or **Export evidence** for a JSON summary without private notes.
+- **Why use it** Distinguish a benign alert from a poor response to a real alert. Live and demonstration reviews stay separate. Ratings are local evaluation data and never authorize enforcement or retrain the model.
+
 ## Adaptive Anomaly Detection
 
 - **What it does** Learns separate baselines for UDP/9000 packets and distinct Ethernet source MACs per second. The chart compares the latest count with its rolling median, learned limit and fixed limit. Findings are observation-only.

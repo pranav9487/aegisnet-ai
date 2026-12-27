@@ -1437,3 +1437,24 @@ $ .venv/bin/python -m pytest tests/test_adaptive.py -q
 $ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
 186 passed, 1 deselected, 11 warnings in 28.85s
 ```
+
+## AI Decision Review and Feedback
+
+### Expected Output
+
+Show a selected incident’s recorded triage, proposed policy or deterministic preview with evidence and provenance. Store explicit analyst feedback locally, support corrections without double counting, compare similar past reviews, and keep live and demonstration results separate. Export sanitized evidence without raw policies, keys, commands or private notes. Review must never alter model behavior, safety checks or enforcement.
+
+Run `.venv/bin/python -m pytest tests/test_decision_reviews.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Verify the dashboard review workflow, including persistence after reload and a correction.
+
+### Actual Output
+
+In an isolated Streamlit session, the saved DNS spoofing fixture displayed REPLAY-DNS-01, the port 53 filter preview and three matching catalog rules. Saving **Needs review** with a note persisted across a browser reload. The live history stayed empty. Reopening **Saved reviews** in replay mode and changing the verdict to **Correct decision** left one record. The displayed totals were Correct decision (1), False positive (0), Incorrect response (0) and Needs review (0).
+
+The regular dashboard showed the live incident's deterministic preview with no test assessment. Automated tests used live-format triage and policy records to check decision linkage, confidence, past feedback and separation of policy and classification. Tests also checked sanitized JSON export, invalid storage and all five saved fixtures. No external model was called for verification. Both test commands exited with status 0.
+
+```text
+$ .venv/bin/python -m pytest tests/test_decision_reviews.py -q --tb=short --show-capture=no
+11 passed, 1 warning in 2.58s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+197 passed, 1 deselected, 11 warnings in 28.24s
+```

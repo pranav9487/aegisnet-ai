@@ -73,6 +73,7 @@ def incident_event(record: dict) -> dict | None:
     details = []
     rule_ids = ()
     impact = None
+    review = None
     if kind == "triage":
         provider = identifier(data.get("provider"))
         if provider:
@@ -80,12 +81,20 @@ def incident_event(record: dict) -> dict | None:
         classification = identifier(data.get("attack_class"))
         if classification:
             details.append(f"Class: {classification}")
+        confidence = data.get("confidence")
+        review = {
+            "provider": provider if provider in {"groq", "gemini", "deterministic_fallback"} else None,
+            "classification": classification,
+            "confidence": float(confidence) if type(confidence) in (float, int) and 0 <= confidence <= 1 else None,
+        }
         if isinstance(data.get("experience_rule_ids"), list):
             rule_ids = tuple(ref for value in data["experience_rule_ids"] if (ref := identifier(value)))
     elif kind == "policy":
         mac_isolation = data.get("mac_isolation")
         ipsec = data.get("ipsec_configuration")
+        actions = []
         if isinstance(mac_isolation, dict) and mac_isolation.get("drop_attacker_mac") is True:
+            actions.append("MAC isolation")
             details.append("Source MAC isolation proposed")
             mac = data.get("target_attacker_mac")
             if isinstance(mac, str) and re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac.lower()):
@@ -93,6 +102,11 @@ def incident_event(record: dict) -> dict | None:
                           "ipsec_proposed": isinstance(ipsec, dict) and ipsec.get("apply_ipsec") is True}
         if isinstance(ipsec, dict) and ipsec.get("apply_ipsec") is True:
             details.append("IPsec proposed")
+            actions.append("IPsec ESP")
+        if isinstance(data.get("static_arp_fixes"), list) and data["static_arp_fixes"]:
+            actions.append("Static ARP binding")
+        if actions and policy_id:
+            review = {"actions": tuple(actions)}
     elif kind == "policy_validated":
         details.append("Defense policy schema and command blacklist checks passed")
     elif kind == "enforcement":
@@ -123,6 +137,7 @@ def incident_event(record: dict) -> dict | None:
         "details": " · ".join(details),
         "rule_ids": rule_ids,
         "impact": impact,
+        "review": review,
     }
 
 

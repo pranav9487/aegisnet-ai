@@ -34,6 +34,7 @@ from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
 from src.ui.adaptive_view import render_adaptive
 from src.ui.correlation_view import render_correlation
+from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
@@ -58,6 +59,7 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
 ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROOT / "logs" / "sera_ablation.json"))
+REVIEWS_PATH = Path(os.environ.get("AEGIS_REVIEWS_FILE", _REPO_ROOT / "logs" / "decision_reviews.db"))
 FAILURE_HISTORY_PATH = Path(os.environ.get("AEGIS_FAILURE_HISTORY_FILE", _REPO_ROOT / "logs" / "recovery_failures.db"))
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
 EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
@@ -371,6 +373,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 
 with st.sidebar:
     st.header("AegisNet-AI")
+    st.markdown("[AI Decision Review](#ai-decision-review)")
     st.markdown("[Adaptive Anomaly Detection](#adaptive-anomaly-detection)")
     st.markdown("[Multi-Stage Incident Correlation](#incident-correlation)")
     st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
@@ -435,6 +438,7 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
     st.subheader("Incident Evidence and Recovery")
     if not alerts:
         st.caption("Run a scenario or wait for a live alert to inspect its evidence.")
+        render_decision_review(REVIEWS_PATH, replay_enabled, CLASS_LABELS)
         render_defense_impact(None, None)
         return
 
@@ -513,6 +517,8 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
         if plan:
             with st.expander("Incident dry-run plan"):
                 st.code(plan, language=None)
+
+    render_decision_review(REVIEWS_PATH, replay_enabled, CLASS_LABELS, alert, preview, events, rules)
 
     if not preview and not replay_enabled and alert["attack_class"] not in DEFENSE_CLASSES:
         # Only use the recorded, redacted proposal linked to this incident and its validation.
