@@ -1276,3 +1276,18 @@ $ .venv/bin/python -m pytest tests -v -m 'not integration'
 ```
 
 The live attack-and-remediation integration case was deselected.
+
+## Main Docker lab IPsec and rollback verification
+
+### Expected Output
+
+A benign client-to-server request returns HTTP 200 while ESP packet and byte counters rise in both directions. A controlled verifier trigger removes the temporary XFRM entries. Benign probes record service availability before, during, and after rollback, and both peers return to their preflight XFRM state.
+
+### Actual Output
+
+- Dashboard HTTP 200 in 1.21 ms with counter growth in both directions.
+- Same collector run HTTP 200 in 1.133 ms. Client → server increased by 5 packets and 248 bytes. Server → client increased by 5 packets and 335 bytes.
+- A synthetic 2,500 ms trigger ran real scoped cleanup in 417.685 ms. The first dedicated post-rollback GET returned HTTP 200 at 565.593 ms from rollback start.
+- All 22 benign samples returned HTTP 200, including 4 during rollback. An independent check confirmed zero IPv4 XFRM states and policies on both peers and a final HTTP 200.
+
+See the [viva verification notes](docs/new-features/ipsec-viva-verification.md) for counter snapshots, timing definitions, and the sampling limit.

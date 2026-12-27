@@ -32,6 +32,8 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 - **How to use it** Start the Docker lab, open **IPsec Evidence Panel** from the dashboard sidebar, and click **Check client request**. Run it while the lab peers have an active IPsec setup to see counter changes.
 - **Why use it** You can show service reachability alongside kernel evidence of protected traffic. The panel reports when no ESP associations exist. The counters cover all traffic on those associations during the check.
 
+See the [main Docker lab verification](ipsec-viva-verification.md) for measured ESP counters and rollback timings.
+
 ## Saved alert replay
 
 - **What it does** Loads sanitized alert summaries for ICMP redirect, DNS spoofing, rogue DHCP, MAC flooding, and UDP flooding.
