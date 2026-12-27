@@ -1,0 +1,203 @@
+import React, { useState } from "react";
+import { detectorLabel, labels, samples, sampleTopology, sampleResults, scenarios } from "./model.js";
+
+const pages = [
+  ["Overview", "▦"], ["Incidents", "◎"], ["Topology", "⌘"],
+  ["Benchmarks", "▥"], ["Saved Replay", "▷"]
+];
+
+function utc(value) {
+  if (!value) return "—";
+  const time = new Date(value);
+  return Number.isNaN(time.valueOf()) ? "—" : time.toLocaleString("en-GB", {
+    timeZone: "UTC", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false
+  });
+}
+
+function Tag({ value }) {
+  return <span className={"tag " + (value === "CRITICAL" || value === "HIGH" ? "high" : value === "MEDIUM" ? "medium" : "muted")}>{value}</span>;
+}
+
+function Card({title, subtitle, action, children, className = ""}) {
+  return <section className={"card " + className}>
+    <div className="card-heading"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>
+    {children}
+  </section>;
+}
+
+function Evidence({ incident }) {
+  if (!incident) return <p className="empty">Select an alert to see its detector evidence.</p>;
+  return <>
+    <div className="evidence-title"><span>{incident.id}</span><Tag value={incident.severity} /></div>
+    <h3>{detectorLabel(incident.attack_class)}</h3>
+    <div className="measurement"><strong>{incident.metric_value ?? "—"}</strong><span>{incident.metric_name}</span></div>
+    <dl className="details">
+      <div><dt>Observed source</dt><dd>{incident.source ?? "Unattributed"}</dd></div>
+      <div><dt>ATT&CK technique</dt><dd>{incident.technique}</dd></div>
+      <div><dt>Observed at</dt><dd>{utc(incident.timestamp)} UTC</dd></div>
+    </dl>
+  </>;
+}
+
+function IncidentTable({alerts, selected, select}) {
+  if (!alerts.length) return <p className="empty">No alerts match this view.</p>;
+  return <div className="table-scroll"><table>
+    <thead><tr><th>Detector</th><th>Severity</th><th>Observed source</th><th>Time (UTC)</th></tr></thead>
+    <tbody>{alerts.map((alert) => <tr key={alert.id} className={selected?.id === alert.id ? "selected" : ""}>
+      <td><button type="button" className="row-button" onClick={() => select(alert.id)} aria-pressed={selected?.id === alert.id}>{detectorLabel(alert.attack_class)}</button><small>{alert.id}</small></td>
+      <td><Tag value={alert.severity} /></td><td>{alert.source ?? "Unattributed"}</td><td>{utc(alert.timestamp)}</td>
+    </tr>)}</tbody>
+  </table></div>;
+}
+
+function Activity({alerts}) {
+  const counts = Object.keys(labels).map(key => ({label: labels[key], count: alerts.filter(item => item.attack_class === key).length}));
+  const max = Math.max(1, ...counts.map(item => item.count));
+  return <div className="activity">{counts.map(({label, count}) => <div key={label} className="activity-row">
+    <span>{label}</span><span className="track"><span style={{width: (100 * count / max) + "%"}} /></span><strong>{count}</strong>
+  </div>)}</div>;
+}
+
+function Topology({data}) {
+  const names = Object.fromEntries(data.nodes.map(node => [node.id, node.hostname]));
+  return <div className="stack">
+    <Card title="Lab nodes" subtitle="Configured inventory and policy protections">
+      <div className="node-grid">{data.nodes.map(node => <article className="node" key={node.id}>
+        <span className="node-role">{node.role}</span><h3>{node.hostname}</h3><p>{node.id}</p>
+        <Tag value={node.can_block_ip === false ? "Protected" : "Eligible for policy checks"} />
+      </article>)}</div>
+    </Card>
+    <Card title="Configured links"><div className="link-list">{data.edges.map((edge, index) => <div key={index}>
+      <span>{names[edge.src] ?? edge.src}</span><span aria-hidden="true">→</span>
+      <span>{names[edge.dst] ?? edge.dst}</span><small>{edge.label}</small>
+    </div>)}</div></Card>
+  </div>;
+}
+
+function Benchmarks({results}) {
+  return <div className="stack">
+    <Card title="Detector recall" subtitle="Offline trials on saved detector inputs and benign controls">
+      {results.detectors.length ? <div className="table-scroll"><table>
+        <thead><tr><th>Detector</th><th>Detected / trials</th><th>Recall</th><th>Mean replay detection</th></tr></thead>
+        <tbody>{results.detectors.map(d => <tr key={d.attack_class}><td>{detectorLabel(d.attack_class)}</td>
+          <td>{d.hits} / {d.trials}</td><td>{d.recall_pct}%</td><td>{Number(d.replay_mttd_ms).toFixed(3)} ms</td>
+        </tr>)}</tbody>
+      </table></div> : <p className="empty">Detector benchmark report is unavailable.</p>}
+    </Card>
+    <Card title="SERA-IDS ablation" subtitle="Correct responses after safety checks on the same offline cases">
+      {results.ablation ? <div className="activity">{results.ablation.methods.map(method => <div key={method.name} className="activity-row">
+        <span>{method.name}</span><span className="track"><span style={{width: (100 * method.correct / results.ablation.case_count) + "%"}} /></span>
+        <strong>{method.correct} / {results.ablation.case_count}</strong>
+      </div>)}</div> : <p className="empty">SERA-IDS ablation report is unavailable.</p>}
+    </Card>
+  </div>;
+}
+
+export function Dashboard({
+  alerts = samples, topology = sampleTopology, results = sampleResults, mode = "sample",
+  connection = "Sample data", feedMessage = "", selectMode, refresh, runReplay
+}) {
+  const [page, setPage] = useState("Overview");
+  const [detector, setDetector] = useState("");
+  const [severity, setSeverity] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const [scenario, setScenario] = useState(scenarios[0]);
+  const [replay, setReplay] = useState(null);
+  const [replayError, setReplayError] = useState("");
+  const [running, setRunning] = useState(false);
+  const visible = alerts.filter(alert => (!detector || alert.attack_class === detector) && (!severity || alert.severity === severity));
+  const selected = visible.find(alert => alert.id === selectedId) ?? visible[0];
+  const urgent = alerts.filter(alert => ["HIGH", "CRITICAL"].includes(alert.severity)).length;
+  const subtitle = {
+    Overview: "Review recent detector observations and open the evidence behind each alert.",
+    Incidents: "Filter recent observations by detector and severity.",
+    Topology: "Review the lab inventory and configured connections.",
+    Benchmarks: "Compare offline detector recall and response accuracy.",
+    "Saved Replay": "Inspect a recorded detector alert and its validated dry-run response."
+  };
+
+  async function handleReplay(event) {
+    event.preventDefault();
+    setReplay(null);
+    setReplayError("");
+    setRunning(true);
+    try {
+      setReplay(await runReplay(scenario));
+    } catch (error) {
+      setReplayError(error.message);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return <div className="layout">
+    <aside className="sidebar">
+      <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><div><strong>AegisNet-AI</strong><small>Security operations</small></div></div>
+      <nav aria-label="Dashboard">
+        {pages.map(([name, icon]) => <button key={name} onClick={() => setPage(name)} aria-current={page === name ? "page" : undefined}>
+          <span aria-hidden="true">{icon}</span>{name}
+        </button>)}
+      </nav>
+      <a className="external" href="http://localhost:8501/" target="_blank" rel="noreferrer">Open Streamlit <span aria-hidden="true">↗</span></a>
+    </aside>
+    <main>
+      <header className="topbar"><span>Docker lab</span><span className={"connection " + mode}><i aria-hidden="true"/>{connection}</span></header>
+      <div className="content">
+        <header className="intro"><div><h1>{page}</h1><p>{subtitle[page]}</p></div>
+          {selectMode && <label className="view-picker">Data source<select value={mode} onChange={e => selectMode(e.target.value)}>
+            <option value="live">Live lab</option><option value="sample">Sample data</option>
+          </select></label>}
+        </header>
+        {feedMessage && <p className="notice" role="status">{feedMessage}</p>}
+        {page === "Overview" && <>
+          <div className="metrics">
+            <div><span>Recent alerts</span><strong>{alerts.length}</strong><small>{mode === "sample" ? "Sample observations" : "Latest 100 at most"}</small></div>
+            <div><span>High or critical severity</span><strong>{urgent}</strong><small>In the recent feed</small></div>
+            <div><span>Detector classes observed</span><strong>{new Set(alerts.map(a => a.attack_class)).size}<small> / 7</small></strong><small>In the recent feed</small></div>
+          </div>
+          <div className="columns overview">
+            <Card title="Detector activity" subtitle="Alert count in the current feed"><Activity alerts={alerts} /></Card>
+            <Card title="Latest observation" subtitle="Detector evidence">{<Evidence incident={alerts[0]} />}</Card>
+          </div>
+          <Card title="Recent alerts" action={<button className="secondary" onClick={() => setPage("Incidents")}>View incidents <span aria-hidden="true">→</span></button>}>
+            <IncidentTable alerts={alerts.slice(0, 6)} select={id => {setDetector(""); setSeverity(""); setSelectedId(id); setPage("Incidents");}} />
+          </Card>
+        </>}
+        {page === "Incidents" && <div className="columns">
+          <Card title="Alert feed" subtitle={visible.length + " matching observations"} action={mode === "live" && <button className="secondary" onClick={refresh}>Refresh</button>}>
+            <div className="filters">
+              <label>Detector<select value={detector} onChange={e => setDetector(e.target.value)}><option value="">All detectors</option>
+                {Object.entries(labels).map(([key, name]) => <option value={key} key={key}>{name}</option>)}
+              </select></label>
+              <label>Severity<select value={severity} onChange={e => setSeverity(e.target.value)}>
+                <option value="">All severities</option>{["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "UNKNOWN"].map(item => <option key={item}>{item}</option>)}
+              </select></label>
+            </div>
+            <IncidentTable alerts={visible} selected={selected} select={setSelectedId} />
+          </Card>
+          <Card title="Selected incident"><Evidence incident={selected} /></Card>
+        </div>}
+        {page === "Topology" && <Topology data={topology} />}
+        {page === "Benchmarks" && <Benchmarks results={results} />}
+        {page === "Saved Replay" && <div className="columns replay">
+          <Card title="Choose a fixture" subtitle="Saved summaries · no live traffic">
+            <form onSubmit={handleReplay}>
+              <label>Scenario<select value={scenario} onChange={e => setScenario(e.target.value)} disabled={running}>
+                {scenarios.map(key => <option value={key} key={key}>{labels[key]}</option>)}
+              </select></label>
+              <button className="primary" disabled={running || !runReplay}>{running ? "Checking fixture…" : "Preview response"}</button>
+              {!runReplay && <p className="empty">Connect the Python API to run a fixture.</p>}
+            </form>
+            {replayError && <p className="notice" role="alert">{replayError}</p>}
+          </Card>
+          <Card title="Replay evidence">{replay ? <>
+            <Evidence incident={replay.alert} />
+            <div className="decision"><Tag value="DRY RUN" /><h3>{replay.status}</h3><p>{replay.reason}</p>
+              {replay.actions.length > 0 && <ul>{replay.actions.map((action, index) => <li key={index}>{action.replaceAll("_", " ")}</li>)}</ul>}
+            </div>
+          </> : <p className="empty" role="status">{running ? "Evaluating the saved alert…" : "A validated response will appear here after preview."}</p>}</Card>
+        </div>}
+      </div>
+    </main>
+  </div>;
+}

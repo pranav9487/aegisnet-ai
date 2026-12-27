@@ -109,3 +109,9 @@ See the [main Docker lab verification](ipsec-viva-verification.md) for measured 
 - **Why use it** You can inspect detector coverage by class and point to measured results when presenting a demo.
 
 See the [project roadmap](../../ROADMAP.md) for verification results and open milestones.
+
+## React dashboard preview
+
+- **What it does** Provides a separate browser dashboard for recent alerts, detector evidence, topology, offline benchmarks, and the five saved replay fixtures.
+- **How to use it** Follow the [React and Flask startup instructions](react-dashboard-plan.md#run-locally). Use **Live lab** for logged observations or **Sample data** for a guided example. In **Saved Replay**, select a scenario and click **Preview response**.
+- **Why use it** Explore a dedicated incident interface while keeping the full Streamlit dashboard available for the viva. The first React release is read-only apart from selecting and evaluating a saved dry-run preview.
