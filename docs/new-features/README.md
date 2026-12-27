@@ -8,6 +8,8 @@ Start the dashboard from the repository root with the project’s Python environ
 
 Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with the frontend alone. Live monitoring and the ARP and TCP simulations require the Docker lab.
 
+For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
+
 ## Incident Evidence and Recovery
 
 - **What it does** Shows the selected alert, its measured value, matching rule predicates, the defender’s explanation, and linked policy and recovery events.
