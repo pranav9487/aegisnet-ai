@@ -16,7 +16,13 @@ Allow about **7 minutes**. Keep the dashboard and the [Docker verification notes
    .venv/bin/python -m tests.sera_ablation --seed 42 --report logs/sera_ablation.json
    ```
 
-3. For the live IPsec panel, start Docker Desktop and run `docker compose ps`. Check that `victim-client` and `target-server` are running. The first four features are usable with Streamlit alone. Active ESP associations on both peers are needed to show fresh counter growth. Keep the recorded Docker results available for a lab with empty IPsec tables.
+3. For the live IPsec panel, start Docker Desktop and use `docker compose ps` to check that `victim-client` and `target-server` are running. Run this from the project root before presenting, and rerun it after either peer is recreated.
+
+   ```bash
+   .venv/bin/python -m src.workload.viva_ipsec
+   ```
+
+   The command restores the viva ESP transport link on TCP port 8080 when needed, then checks for **HTTP 200** and positive packet and byte deltas in both directions. A healthy setup is reused. If the command reports an overlapping IPsec configuration, keep that configuration and use the recorded Docker results for the walkthrough. The first four features work with Streamlit alone.
 
 **Opening line** — “I’ll show what the detector observed, how the defender explains its response, and how we verify the outcome.”
 

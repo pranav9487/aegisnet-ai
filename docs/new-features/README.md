@@ -31,7 +31,7 @@ For a suggested presentation order and the measured Docker results, open the [st
 ## IPsec Evidence Panel
 
 - **What it does** Shows a client-to-server HTTP result and the before-and-after ESP packet and byte counts for each direction, with the SPI and IPsec mode.
-- **How to use it** Start the Docker lab, open **IPsec Evidence Panel** from the dashboard sidebar, and click **Check client request**. Run it while the lab peers have an active IPsec setup to see counter changes.
+- **How to use it** Start the Docker lab and run `.venv/bin/python -m src.workload.viva_ipsec` from the project root, including after recreating either peer. Open **IPsec Evidence Panel** from the dashboard sidebar and click **Check client request**.
 - **Why use it** You can show service reachability alongside kernel evidence of protected traffic. The panel reports when no ESP associations exist. The counters cover all traffic on those associations during the check.
 
 See the [main Docker lab verification](ipsec-viva-verification.md) for measured ESP counters and rollback timings.

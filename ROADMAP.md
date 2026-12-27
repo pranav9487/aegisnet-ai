@@ -1291,3 +1291,30 @@ A benign client-to-server request returns HTTP 200 while ESP packet and byte cou
 - All 22 benign samples returned HTTP 200, including 4 during rollback. An independent check confirmed zero IPv4 XFRM states and policies on both peers and a final HTTP 200.
 
 See the [viva verification notes](docs/new-features/ipsec-viva-verification.md) for counter snapshots, timing definitions, and the sampling limit.
+
+## Viva IPsec restore command verification
+
+### Expected Output
+
+Running `.venv/bin/python -m src.workload.viva_ipsec` restores missing managed viva XFRM entries on the two lab peers and verifies HTTP 200 and increasing ESP packet and byte counters in both directions. A healthy rerun verifies the existing link. An overlapping policy owned by another setup causes an error.
+
+### Actual Output
+
+In two disposable Linux network namespaces, the command applied real ESP policies, verified them again without reapplying, and restored the link after removing one peer’s managed entries. The restore returned HTTP 200 in 0.70 ms and added five ESP packets in each direction. After the existing Docker lab was transferred to the managed entries, the command returned the following output.
+
+```text
+$ .venv/bin/python -m src.workload.viva_ipsec
+Viva IPsec is already configured.
+HTTP 200 · 0.80 ms
+172.28.0.10 → 172.28.0.20: +5 ESP packets, +248 ESP bytes
+172.28.0.20 → 172.28.0.10: +5 ESP packets, +335 ESP bytes
+```
+
+The dashboard returned HTTP 200 in 0.85 ms and confirmed counter growth in both directions. Both Docker peers kept the managed setup active.
+
+```text
+$ .venv/bin/python -m pytest tests/test_viva_ipsec.py tests/test_ipsec_evidence.py -v
+========================= 9 passed, 1 warning in 2.71s =========================
+$ .venv/bin/python -m pytest tests -v -m 'not integration'
+=============== 141 passed, 1 deselected, 11 warnings in 14.98s ================
+```

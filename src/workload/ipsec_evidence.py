@@ -91,14 +91,14 @@ def parse_esp_counters(output: str) -> dict[Association, Counters]:
     return counters
 
 
-def _docker_exec(service: str, command: list[str]) -> str:
+def _docker_exec(service: str, command: list[str], *, stdin: str | None = None) -> str:
     try:
         return subprocess.run(
             ["docker", "compose", "exec", "-T", "-e", "LC_ALL=C", service, *command],
-            cwd=_REPO_ROOT, capture_output=True, text=True, check=True, timeout=8,
+            cwd=_REPO_ROOT, input=stdin, capture_output=True, text=True, check=True, timeout=8,
         ).stdout
     except FileNotFoundError as exc:
-        raise EvidenceError("Docker Compose is unavailable in the dashboard environment.") from exc
+        raise EvidenceError("Docker Compose is unavailable in this environment.") from exc
     except subprocess.TimeoutExpired as exc:
         raise EvidenceError(f"The {service} check timed out.") from exc
     except subprocess.CalledProcessError as exc:
