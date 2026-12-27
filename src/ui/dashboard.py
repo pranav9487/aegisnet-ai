@@ -32,6 +32,7 @@ from jsonschema import ValidationError
 from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
+from src.ui.defense_impact_view import render_defense_impact
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
@@ -259,6 +260,7 @@ def ingest(feed: dict, record: dict) -> None:
                 if ref := identifier(raw.get("alert_id")):
                     remember(feed.setdefault("mitigation_previews", OrderedDict()), ref, {
                         "status": result["status"], "output": result["output"], "reason": result["reason"],
+                        "mitigations": result["policy"]["mitigations"],
                     })
                 details = result["output"]
             except (KeyError, OSError, ValueError, ValidationError) as exc:
@@ -367,6 +369,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 
 with st.sidebar:
     st.header("AegisNet-AI")
+    st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
     st.markdown("[Failure History](#failure-history)")
     st.markdown("[Tunnel health](#tunnel-health)")
@@ -428,6 +431,7 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
     st.subheader("Incident Evidence and Recovery")
     if not alerts:
         st.caption("Run a scenario or wait for a live alert to inspect its evidence.")
+        render_defense_impact(None, None)
         return
 
     by_id = {}
@@ -505,6 +509,15 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
         if plan:
             with st.expander("Incident dry-run plan"):
                 st.code(plan, language=None)
+
+    if not preview and not replay_enabled and alert["attack_class"] not in DEFENSE_CLASSES:
+        # Only use the recorded, redacted proposal linked to this incident and its validation.
+        policy = next((e for e in reversed(events) if e["kind"] == "policy"), None)
+        if policy and policy["policy_id"] and any(
+            e["kind"] == "policy_validated" and e["policy_id"] == policy["policy_id"] for e in events
+        ):
+            preview = policy.get("impact")
+    render_defense_impact(alert, preview)
 
 
 @st.fragment(run_every=None if replay_enabled else refresh)

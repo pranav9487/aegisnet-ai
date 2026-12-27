@@ -109,4 +109,5 @@ def preview_replay(event: dict) -> dict:
         "target_mac": None,
         "ipsec_proposed": False,
         "dry_run": decision["output"],
+        "mitigations": decision["policy"]["mitigations"],
     }

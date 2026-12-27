@@ -1354,3 +1354,33 @@ HTTP 200 · 1.57 ms
 172.28.0.10 → 172.28.0.20: +5 ESP packets, +248 ESP bytes
 172.28.0.20 → 172.28.0.10: +5 ESP packets, +335 ESP bytes
 ```
+
+## Defense Impact Simulator (Digital Twin)
+
+### Expected Output
+
+Compare the selected incident's defense with an unchanged baseline and a hypothetical MAC isolation on a copy of the lab topology. Show protected targets, HTTP and heartbeat paths, gateway coverage, action scope and rollback limits. Reject protected targets, flag incomplete evidence, and avoid implying that a proposed filter removes an entire host. No live changes, network requests, command execution or policy approval originate from the twin.
+
+Run `.venv/bin/python -m pytest tests/test_defense_impact.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Verify replay selection and the protected-client comparison in Streamlit.
+
+### Actual Output
+
+The first test run caught an incorrect multigraph edge lookup and a TCP scenario that returned two alerts. The corrected test selects the TCP detector’s alert, as the dashboard does. Its source MAC is unattributed, so the existing monitor-only preview preserves every path.
+
+The browser showed the following results for the saved UDP replay and independent MAC comparisons. **Available** describes a graph path. The lab graph contains no client-to-gateway route, so the dashboard displayed **Not modeled** throughout.
+
+| Comparison | Client HTTP | Client heartbeat | Untrusted source → server |
+| --- | --- | --- | --- |
+| REPLAY-UDP-01 proposal | Available | Available | UDP/9000 limited |
+| Test MAC isolation · red-attacker | Available | Available | Filtered |
+| Test MAC isolation · victim-client (blocked) | Filtered | Filtered | Available |
+| No change | Available | Available | Available |
+
+The simulator ran without applying any policy. The protected-client row is hypothetical. Focused tests covered all seven scenarios, checked the original graph for changes, and verified incident selection, validation linkage, protected targets and subprocess isolation. Both commands exited with status 0.
+
+```text
+$ .venv/bin/python -m pytest tests/test_defense_impact.py -q
+16 passed, 1 warning in 2.02s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q
+168 passed, 1 deselected, 11 warnings in 21.59s
+```

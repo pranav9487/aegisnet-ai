@@ -72,6 +72,7 @@ def incident_event(record: dict) -> dict | None:
 
     details = []
     rule_ids = ()
+    impact = None
     if kind == "triage":
         provider = identifier(data.get("provider"))
         if provider:
@@ -86,6 +87,10 @@ def incident_event(record: dict) -> dict | None:
         ipsec = data.get("ipsec_configuration")
         if isinstance(mac_isolation, dict) and mac_isolation.get("drop_attacker_mac") is True:
             details.append("Source MAC isolation proposed")
+            mac = data.get("target_attacker_mac")
+            if isinstance(mac, str) and re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac.lower()):
+                impact = {"status": "Would isolate source MAC", "target_mac": mac.lower(),
+                          "ipsec_proposed": isinstance(ipsec, dict) and ipsec.get("apply_ipsec") is True}
         if isinstance(ipsec, dict) and ipsec.get("apply_ipsec") is True:
             details.append("IPsec proposed")
     elif kind == "policy_validated":
@@ -117,6 +122,7 @@ def incident_event(record: dict) -> dict | None:
         "timestamp": record.get("ts") if isinstance(record.get("ts"), str) else "",
         "details": " · ".join(details),
         "rule_ids": rule_ids,
+        "impact": impact,
     }
 
 

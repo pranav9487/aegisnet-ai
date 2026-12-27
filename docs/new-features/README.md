@@ -16,6 +16,12 @@ For a suggested presentation order and the measured Docker results, open the [st
 - **How to use it** Find **Incident Evidence and Recovery** below **Recent alerts**. Select an incident or keep **Follow latest** enabled. Open **Matched catalog rules** to see each rule ID, condition, and observed value.
 - **Why use it** You can explain an incident from the observation through the response. The view identifies catalog matches, separately lists any rule IDs recorded by triage, and shows health checks or rollback when they are linked to that incident.
 
+## Defense Impact Simulator (Digital Twin)
+
+- **What it does** Compares the selected defense with the configured NetworkX topology. It shows targeted sources, protected hosts, removed links and projected HTTP and UDP paths. The simulator works on a copy and sends no traffic.
+- **How to use it** Replay **UDP flooding**, then open **Defense Impact Simulator** from the sidebar. Compare **Defender proposal** with **Test MAC isolation**. Switch **Hypothetical source** from **red-attacker** to **victim-client**, then select **No change** to reset the projection.
+- **Why use it** Demonstrate how a source-specific rate limit preserves the client’s service paths and why isolating the client would be blocked. **Not modeled** indicates missing topology evidence, including the gateway route. Use **Tunnel health** separately to verify real service and ESP traffic.
+
 ## Recovery and rollback demo
 
 - **What it does** Runs the health verifier against a demo policy in memory. The timeline shows baseline health, the post-policy check, and rollback with a follow-up check when needed.
