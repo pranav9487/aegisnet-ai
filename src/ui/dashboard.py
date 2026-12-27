@@ -36,6 +36,7 @@ from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_
 from src.ui.failure_history_view import render_failure_history
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.ipsec_evidence_view import render_ipsec_evidence
+from src.ui.tunnel_health_view import render_tunnel_health
 from src.ui.recovery_demo import render_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 
@@ -368,6 +369,7 @@ with st.sidebar:
     st.header("AegisNet-AI")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
     st.markdown("[Failure History](#failure-history)")
+    st.markdown("[Tunnel health](#tunnel-health)")
     st.markdown("[IPsec Evidence Panel](#ipsec-evidence-panel)")
     if not replay_enabled:
         refresh = st.slider("Refresh interval (s)", 1, 10, 2)
@@ -629,4 +631,5 @@ render_feed()
 render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)
 new_recovery_run = render_recovery_demo()
 render_failure_history(FAILURE_HISTORY_PATH, new_recovery_run)
+render_tunnel_health(replay_enabled)
 render_ipsec_evidence()

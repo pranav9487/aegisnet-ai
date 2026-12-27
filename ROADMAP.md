@@ -1318,3 +1318,39 @@ $ .venv/bin/python -m pytest tests/test_viva_ipsec.py tests/test_ipsec_evidence.
 $ .venv/bin/python -m pytest tests -v -m 'not integration'
 =============== 141 passed, 1 deselected, 11 warnings in 14.98s ================
 ```
+
+## Continuous tunnel health and self-healing
+
+### Expected Output
+
+The live dashboard checks both managed peers every 10 seconds when enabled. Protected requires HTTP 200 and increasing bidirectional ESP packets and bytes. Missing entries produce a warning. Manual recovery or an explicitly armed one-shot repair uses the scoped viva restore, verifies the result and records elapsed time. Unavailable Docker, conflicting state and failed HTTP or ESP verification alone never trigger repair. Replay disables the monitor.
+
+Run `.venv/bin/python -m pytest tests/test_tunnel_health.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Check healthy monitoring and recovery with the Docker peers, then verify with `.venv/bin/python -m src.workload.viva_ipsec`.
+
+### Actual Output
+
+The browser showed protected samples at 07:26:45 and 07:26:55 UTC without a second click. The first GET took 1.14 ms and the second took 0.76 ms. Both samples showed +5 packets in each direction.
+
+A Streamlit AppTest session used the real Docker peers. With monitoring and one automatic repair armed, restarting only `victim-client` cleared its entries. The test requested a check, waited 10 seconds and reran the dashboard. Selected output follows.
+
+```text
+Before Protected HTTP 200 and ESP packet and byte growth in both directions.
+After client restart Incomplete victim-client: 0/2 associations, 0/2 policies armed True
+After next check Protected HTTP 200 and ESP packet and byte growth in both directions. armed False attempts 1
+Restore including verification (ms) 2663.5
+HTTP 200 latency ms 1.203 ESP deltas (Counters(bytes=280, packets=6), Counters(bytes=367, packets=6))
+```
+
+Elapsed repair time includes the fresh preflight, reconfiguration and verification. It excludes the restart, detection and confirmation interval. The counters include concurrent traffic. Manual recovery, cooldown, conflict and error behavior were tested with simulated peers. The following commands exited with status 0.
+
+```text
+$ .venv/bin/python -m pytest tests/test_tunnel_health.py -q
+11 passed, 1 warning in 2.64s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q
+152 passed, 1 deselected, 11 warnings in 23.34s
+$ .venv/bin/python -m src.workload.viva_ipsec
+Viva IPsec is already configured.
+HTTP 200 · 1.57 ms
+172.28.0.10 → 172.28.0.20: +5 ESP packets, +248 ESP bytes
+172.28.0.20 → 172.28.0.10: +5 ESP packets, +335 ESP bytes
+```

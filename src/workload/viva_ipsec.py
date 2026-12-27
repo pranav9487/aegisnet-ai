@@ -5,6 +5,8 @@ import fcntl
 import re
 import secrets
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from ipaddress import ip_address, ip_network
@@ -218,15 +220,22 @@ def _prepare_and_verify() -> tuple[bool, Verification]:
         raise evidence.EvidenceError(f"Setup failed. {exc or type(exc).__name__}. Removed the managed viva entries.") from None
 
 
+@contextmanager
+def setup_lock() -> Iterator[None]:
+    """Serialize CLI setup, dashboard checks and repairs across local sessions."""
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK_PATH.open("a", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise evidence.EvidenceError("Another viva IPsec check or setup is running.") from None
+        yield
+
+
 def main() -> int:
     """Reapply and verify the viva IPsec setup from the repository root."""
     try:
-        LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with LOCK_PATH.open("a", encoding="utf-8") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise evidence.EvidenceError("Another viva IPsec setup is running.") from None
+        with setup_lock():
             applied, result = _prepare_and_verify()
     except (evidence.EvidenceError, OSError, ValueError) as exc:
         print(f"Viva IPsec check failed. {exc}", file=sys.stderr)

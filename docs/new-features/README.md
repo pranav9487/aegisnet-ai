@@ -3,7 +3,7 @@
 Start the dashboard from the repository root with the project’s Python environment.
 
 ```bash
-.venv/bin/python -m streamlit run src/ui/dashboard.py
+.venv/bin/python -m streamlit run src/ui/dashboard.py --server.address 127.0.0.1
 ```
 
 Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with the frontend alone. Live monitoring and the ARP and TCP simulations require the Docker lab.
@@ -27,6 +27,12 @@ For a suggested presentation order and the measured Docker results, open the [st
 - **What it does** Saves the recovery demo’s rollback history with the failure ID, probe evidence, and follow-up result. The repeat-case demo recommends **MONITOR_ONLY** when the same case and candidate policy match a saved rollback.
 - **How to use it** Run **High latency** or **Packet loss** in **Recovery and rollback demo**. Open **Failure History** from the sidebar, select the same case under **Case to repeat**, and click **Run repeat case**.
 - **Why use it** You can point to the earlier failure that changed the recommendation. History survives dashboard restarts in a local database. The repeat-case result is a preview for the recovery demo.
+
+## Continuous tunnel health and self-healing
+
+- **What it does** Checks the managed Docker client and server every 10 seconds while the dashboard is connected. **Protected** requires HTTP 200 and increases in both ESP packets and bytes in each direction.
+- **How to use it** Turn off **Show replay results**, open **Tunnel health** and select **Check tunnel now** or **Monitor every 10 seconds**. For missing entries, choose **Restore and verify**. While monitoring, select **Arm one automatic repair** to allow a single attempt after two incomplete checks at least 10 seconds apart. Both controls default to off.
+- **Why use it** Detect lost IPsec state after a lab peer restarts and show the verified recovery time. Docker errors, conflicting policies and HTTP or counter failures alone leave the configuration untouched. The displayed duration excludes detection and the confirmation interval.
 
 ## IPsec Evidence Panel
 

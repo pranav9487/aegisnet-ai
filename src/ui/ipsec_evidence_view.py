@@ -8,7 +8,7 @@ from src.workload.ipsec_evidence import CLIENT_IP, REQUEST_URL, SERVER_IP, Evide
 
 def render_ipsec_evidence() -> None:
     """Run the read-only lab check on demand and keep the last observation visible."""
-    st.subheader("IPsec Evidence Panel")
+    st.subheader("IPsec Evidence Panel", anchor="ipsec-evidence-panel")
     st.caption("Live Docker lab · one client GET and before/after ESP counters from target-server.")
     if st.button("Check client request", key="check_ipsec_evidence", type="primary"):
         st.session_state.pop("ipsec_observation", None)
