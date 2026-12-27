@@ -1384,3 +1384,26 @@ $ .venv/bin/python -m pytest tests/test_defense_impact.py -q
 $ .venv/bin/python -m pytest tests -m 'not integration' -q
 168 passed, 1 deselected, 11 warnings in 21.59s
 ```
+
+## Multi-Stage Incident Correlation
+
+### Expected Output
+
+Group distinct detector classes linked to one untrusted inventory source within a bounded time window. Deduplicate alert IDs, separate feeds, exclude unattributed aggregates and show a timeline with original evidence and peak observed severity. A guided fixture replay uses clearly labeled example timings without changing active alerts, policies or enforcement. The operator can inspect a linked feed alert in Incident Evidence and Recovery.
+
+Run `.venv/bin/python -m pytest tests/test_incident_correlation.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Exercise the dashboard's guided replay, window control and active feed drill-down.
+
+### Actual Output
+
+The running Streamlit dashboard showed no qualifying group in the 500 retained live alerts during the check. In **Guided replay**, the 60-second window showed three HIGH severity stages at example offsets +0 s, +4 s and +12 s. With a 10-second window only Rogue DHCP and DNS spoofing remained, spanning four seconds. The ICMP row disclosed the IP mismatch and used the observed source MAC.
+
+In **Current feed**, a single Rogue DHCP fixture yielded no group. Adding DNS spoofing produced one two-alert fixture group with an equal-timestamp warning. **Open in Incident Evidence** selected REPLAY-DHCP-01 and the impact simulator showed its UDP source port 67 filter. The active-feed test used saved fixtures. A separate Streamlit test used out-of-order and repeated live-format records in a temporary log.
+
+Both test runs exited with status 0.
+
+```text
+$ .venv/bin/python -m pytest tests/test_incident_correlation.py -q --tb=short --show-capture=no
+9 passed, 1 warning in 3.00s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+177 passed, 1 deselected, 11 warnings in 22.75s
+```

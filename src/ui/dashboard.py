@@ -32,6 +32,7 @@ from jsonschema import ValidationError
 from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
+from src.ui.correlation_view import render_correlation
 from src.ui.defense_impact_view import render_defense_impact
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
@@ -369,6 +370,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 
 with st.sidebar:
     st.header("AegisNet-AI")
+    st.markdown("[Multi-Stage Incident Correlation](#incident-correlation)")
     st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
     st.markdown("[Failure History](#failure-history)")
@@ -615,6 +617,7 @@ def render_feed() -> None:
             st.caption("No alerts match this detector.")
     else:
         st.caption("No alerts in this feed yet.")
+    render_correlation(alerts, replay_enabled, CLASS_LABELS)
     render_incident(feed, alerts, replay_enabled)
     st.subheader("Per-class scorecard")
     try:

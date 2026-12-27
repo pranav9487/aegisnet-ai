@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Multi-Stage Incident Correlation
+
+- **What it does** Groups alerts from at least two detector classes that point to the same untrusted lab host within a time window. The timeline shows the source evidence, destination, peak observed severity and elapsed time.
+- **How to use it** Open **Multi-Stage Incident Correlation** in the sidebar. Choose **Guided replay** to see Rogue DHCP, DNS spoofing and ICMP redirect over 12 illustrative seconds. Change **Correlation window** from 60 to 10 seconds to see the first two stages. In **Current feed**, pick a **Linked alert** and click **Open in Incident Evidence** to inspect its response.
+- **Why use it** See which observations merit joint investigation and why they were linked. The panel keeps live and simulated alerts separate. A shared source is a lead, and the correlation never authorizes a defense.
+
 ## Incident Evidence and Recovery
 
 - **What it does** Shows the selected alert, its measured value, matching rule predicates, the defender’s explanation, and linked policy and recovery events.
