@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Adaptive Anomaly Detection
+
+- **What it does** Learns separate baselines for UDP/9000 packets and distinct Ethernet source MACs per second. The chart compares the latest count with its rolling median, learned limit and fixed limit. Findings are observation-only.
+- **How to use it** Open **Adaptive Anomaly Detection** in the sidebar. Select **Guided example** to compare synthetic counts without Docker. Switch **Traffic measurement** between the two metrics. For live data, turn **Show replay results** off, select **Live sensor** and let the passive sensor collect 20 eligible seconds.
+- **Why use it** The guided example shows how a smaller change can merit investigation. At second 40, 8 UDP packets exceed the learned limit of 4 while staying below the fixed limit of 50. The baseline changes with traffic. A flag alone does not establish an attack or trigger a defense.
+
 ## Multi-Stage Incident Correlation
 
 - **What it does** Groups alerts from at least two detector classes that point to the same untrusted lab host within a time window. The timeline shows the source evidence, destination, peak observed severity and elapsed time.

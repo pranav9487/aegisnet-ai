@@ -245,6 +245,7 @@ class PacketEngine:
             Tuple[int, bytes], Tuple[float, str, str, Dict[str, tuple]]
         ] = collections.OrderedDict()
         self._source_macs: collections.OrderedDict[str, float] = collections.OrderedDict()
+        self.adaptive = None  # Only installed by the live capture loop.
         self._last_mac_flood_alert = float("-inf")
         self._udp_arrivals: collections.deque[tuple[float, int]] = collections.deque()
         self._udp_counts: collections.Counter[int] = collections.Counter()
@@ -304,8 +305,9 @@ class PacketEngine:
             from scapy.layers.inet import ICMP, IP, TCP, UDP
             from scapy.layers.dhcp import BOOTP, DHCP
 
-            if pkt.haslayer(Ether) and pkt[Ether].src:
-                self._check_source_mac_rate(pkt[Ether].src)
+            source_mac = pkt[Ether].src if pkt.haslayer(Ether) else None
+            if source_mac:
+                self._check_source_mac_rate(source_mac)
 
             if pkt.haslayer(ARP):
                 self._handle_arp(pkt)
@@ -320,11 +322,14 @@ class PacketEngine:
             elif all(pkt.haslayer(layer) for layer in (Ether, IP, BOOTP, DHCP)):
                 self._handle_dhcp_offer(pkt)
 
-            if pkt.haslayer(IP) and isinstance(pkt[IP].payload, UDP):
+            is_udp = pkt.haslayer(IP) and isinstance(pkt[IP].payload, UDP)
+            if is_udp:
                 ip = pkt[IP]
                 self._check_udp_rate(ip.payload)
                 if ip.payload.sport == 53:
                     self._check_dns_response(ip, ip.payload)
+            if self.adaptive is not None:
+                self.adaptive.record(source_mac, is_udp and pkt[IP].payload.dport == UDP_HEARTBEAT_PORT)
         except Exception as exc:  # pragma: no cover
             logger.error("process_packet error: %s", exc)
 
@@ -819,12 +824,18 @@ def start_sniffing(engine: PacketEngine, iface: str = IFACE) -> None:
         engine.entropy_spike_threshold_pct,
     )
 
-    sniff(
-        iface=iface,
-        prn=engine.process_packet,
-        store=False,       # do not accumulate packets in memory
-        # Count source MACs on every observed Ethernet frame.
-    )
+    if __package__:
+        from .adaptive import AdaptiveMonitor
+    else:  # Direct invocation from /src/sensor/packet_engine.py
+        from adaptive import AdaptiveMonitor
+
+    monitor = AdaptiveMonitor(UDP_RATE_THRESHOLD, MAC_FLOOD_THRESHOLD)
+    engine.adaptive = monitor
+    try:
+        sniff(iface=iface, prn=engine.process_packet, store=False, started_callback=monitor.start)
+    finally:
+        engine.adaptive = None
+        monitor.stop()
 
 
 def seed_arp_table(engine: PacketEngine) -> None:

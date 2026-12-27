@@ -32,6 +32,7 @@ from jsonschema import ValidationError
 from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
+from src.ui.adaptive_view import render_adaptive
 from src.ui.correlation_view import render_correlation
 from src.ui.defense_impact_view import render_defense_impact
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
@@ -370,6 +371,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 
 with st.sidebar:
     st.header("AegisNet-AI")
+    st.markdown("[Adaptive Anomaly Detection](#adaptive-anomaly-detection)")
     st.markdown("[Multi-Stage Incident Correlation](#incident-correlation)")
     st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
@@ -594,6 +596,7 @@ def render_feed() -> None:
         else:
             st.caption("Waiting for a matching measurement.")
 
+    render_adaptive(EVENTS_LOG_PATH.with_name("adaptive_rates.json"), replay_enabled)
     st.subheader("Recent alerts")
     if alerts:
         alert_class = st.selectbox("Filter alerts by detector", ["All detectors", *METRICS],

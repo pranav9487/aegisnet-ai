@@ -1407,3 +1407,33 @@ $ .venv/bin/python -m pytest tests/test_incident_correlation.py -q --tb=short --
 $ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
 177 passed, 1 deselected, 11 warnings in 22.75s
 ```
+
+## Adaptive Anomaly Detection
+
+### Expected Output
+
+Observe UDP/9000 arrivals and distinct Ethernet sources in completed one-second windows, including idle windows. Learn a rolling baseline without using the current observation in its own score. Compare both limits in the dashboard, flag warm-up and stale data, and keep adaptive output independent of the alert and enforcement pipelines. Verify a synthetic deviation below the fixed limit and a larger deviation, along with real passive Docker telemetry.
+
+Run `.venv/bin/python -m pytest tests/test_adaptive.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Verify the Streamlit panel in sensor and example modes.
+
+### Actual Output
+
+The Streamlit dashboard read fresh summaries from a bounded passive sensor run in the Docker defender. At 16:11:48 UTC the UDP/9000 count was 1, the median was 1 and the learned and fixed limits were 4 and 50. At 16:11:49 UTC the distinct MAC count was 2, the median was 2 and the limits were 5 and 200. Both readings showed **Within limits**. An earlier 60-window snapshot included zero-count seconds for both metrics.
+
+The browser's **Guided example** showed the following synthetic comparisons. Toggling **Show fixed limit on chart** changed the overlay without altering the findings.
+
+| Example second | Measurement | Count | Learned limit | Fixed limit | Result |
+| --- | --- | ---: | ---: | ---: | --- |
+| 30 | UDP/9000 packets | 51 | 4 | 50 | Both limits exceeded |
+| 40 | UDP/9000 packets | 8 | 4 | 50 | Adaptive only |
+| 30 | Distinct source MACs | 201 | 5 | 200 | Both limits exceeded |
+| 40 | Distinct source MACs | 12 | 5 | 200 | Adaptive only |
+
+The live test covered normal lab traffic. These spikes were synthetic. No adaptive finding invoked enforcement. Both commands exited with status 0.
+
+```text
+$ .venv/bin/python -m pytest tests/test_adaptive.py -q
+9 passed, 1 warning in 4.50s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+186 passed, 1 deselected, 11 warnings in 28.85s
+```
