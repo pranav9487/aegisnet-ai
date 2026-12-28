@@ -10,6 +10,14 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Pull request CI
+
+- **What it does** Runs the offline Python test suite with Python 3.11 and builds the React frontend with Node.js 22. The Python tests use local fixtures and temporary storage, so they need no Docker lab, API keys, or downloaded embedding model.
+- **How to use it** Open or update a pull request on GitHub. Under **Checks**, open **Offline Python tests** or **React production build** to inspect the logs. The workflow lives in [.github/workflows/pr-ci.yml](../../.github/workflows/pr-ci.yml).
+- **Run locally** Install Python dependencies with `python -m pip install -r src/requirements_dashboard_api.txt`, then run `python -m pytest tests -m 'not integration' -q` from the repository root. In `frontend`, run `npm ci` followed by `npm run build`.
+
+The real embedding retrieval test is available separately with `python -m pytest tests/test_experience_store.py::test_diverse_retrieval_with_cached_model`. It requires the cached model and a bootstrapped rule catalog.
+
 ## Automated Incident Reports
 
 - **What it does** Exports the selected incident as a formatted PDF, structured JSON, or spreadsheet-ready CSV. It includes the alert, MITRE ATT&CK mapping, matched rule predicates, policy checks, linked timeline, and the recorded outcome.

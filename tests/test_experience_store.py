@@ -8,7 +8,7 @@ Verifies:
   - Inserts missing any required key raise ValueError and are rejected.
   - Inserts with invalid field values (attack_class, confidence_rating, operators, etc.) are rejected.
   - Persistent ChromaDB collection sera_ids_experiences initializes and connects
-    to the pre-populated experience knowledge base.
+    to an experience knowledge base seeded in a temporary directory.
   - Isolated add_rule, add_rules, and get_rule operations.
 """
 
@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from chromadb import EmbeddingFunction
 
+from src.memory.bootstrap_rules import bootstrap_experience_rules
 from src.memory.diverse_ranker import DiverseRanker, evaluate_symbolic_predicate
 from src.memory.experience_store import (
     REQUIRED_RULE_FIELDS,
@@ -34,33 +35,6 @@ from src.memory.experience_store import (
     ExperienceStore,
     validate_experience_rule,
 )
-
-
-class DummyEmbeddingFunction(EmbeddingFunction):
-    """Fast dummy embedding function for isolated unit tests without neural model overhead."""
-
-    def __init__(self) -> None:
-        pass
-
-    def __call__(self, input: list[str]) -> list[list[float]]:
-        # Return deterministic 384-dimensional zero vector matching all-MiniLM-L6-v2 dimension
-        return [[0.0] * 384 for _ in input]
-
-    @staticmethod
-    def name() -> str:
-        return "dummy_embedding_function"
-
-    def get_config(self) -> dict[str, Any]:
-        return {}
-
-    @staticmethod
-    def build_from_config(config: dict[str, Any]) -> "DummyEmbeddingFunction":
-        return DummyEmbeddingFunction()
-
-
-@pytest.fixture
-def dummy_embedding_fn() -> DummyEmbeddingFunction:
-    return DummyEmbeddingFunction()
 
 
 @pytest.fixture
@@ -89,7 +63,7 @@ def test_insert_missing_required_key_raises(
     sample_valid_rule: Dict[str, Any],
     missing_field: str,
     tmp_path,
-    dummy_embedding_fn: DummyEmbeddingFunction,
+    dummy_embedding_fn: EmbeddingFunction,
 ) -> None:
     """Verify that an insert missing ANY required key raises ValueError and is rejected."""
     incomplete_rule = copy.deepcopy(sample_valid_rule)
@@ -195,18 +169,21 @@ def test_benign_spike_requires_monitor_only(sample_valid_rule: Dict[str, Any]) -
 # ExperienceStore Operation & Initialization Tests
 # =====================================================================
 
-def test_experience_store_initialization_defaults() -> None:
-    """Verify ExperienceStore initializes persistent collection sera_ids_experiences."""
+def test_experience_store_initialization_defaults(tmp_path, monkeypatch, offline_embedding_factory) -> None:
+    """Seed a fresh store through the default path and confirm ChromaDB persists the catalog."""
+    monkeypatch.setenv("CHROMA_PERSIST_DIR", str(tmp_path / "chroma"))
+    catalog_count = bootstrap_experience_rules()
     store = ExperienceStore()
+
     assert store.collection.name == "sera_ids_experiences"
-    assert store.MODEL_NAME == "all-MiniLM-L6-v2"
-    assert store.count() >= 50, f"Expected at least 50 bootstrapped rules in DB, got {store.count()}"
+    offline_embedding_factory.assert_called_with(model_name="all-MiniLM-L6-v2")
+    assert store.count() == catalog_count >= 50
 
 
 def test_add_and_retrieve_rule(
     sample_valid_rule: Dict[str, Any],
     tmp_path,
-    dummy_embedding_fn: DummyEmbeddingFunction,
+    dummy_embedding_fn: EmbeddingFunction,
 ) -> None:
     """Verify adding a valid rule and retrieving it returns matching fields."""
     store = ExperienceStore(
@@ -231,7 +208,7 @@ def test_add_and_retrieve_rule(
 
 def test_get_nonexistent_rule(
     tmp_path,
-    dummy_embedding_fn: DummyEmbeddingFunction,
+    dummy_embedding_fn: EmbeddingFunction,
 ) -> None:
     """Verify get_rule on nonexistent rule_id returns None."""
     store = ExperienceStore(
@@ -245,8 +222,36 @@ def test_get_nonexistent_rule(
 # SERA-IDS Diverse Subsampling & Symbolic Verification Tests
 # =====================================================================
 
-def test_diverse_retrieval() -> None:
-    """Verify real 20-to-5 retrieval across all eight classes using class-specific probes."""
+def test_diverse_retrieval(tmp_path, embedding_factory, sample_valid_rule) -> None:
+    """Exercise ChromaDB queries and class-diverse selection with a fixed embedding space."""
+    classes = sorted(VALID_ATTACK_CLASSES)
+    vectors = {}
+    records = []
+    for index, label in enumerate(classes):
+        vector = [float(axis == index) for axis in range(384)]
+        vectors[label] = vector
+        for trial in range(3):
+            description = f"{label} fixture {trial}"
+            vectors[description] = vector
+            records.append({
+                **sample_valid_rule,
+                "rule_id": f"EXP-TEST-{index}-{trial}",
+                "attack_class": label,
+                "behavior_summary": description,
+                "mandated_remediation": "MONITOR_ONLY",
+            })
+
+    store = ExperienceStore(persist_dir=str(tmp_path / "chroma_retrieval"), embedding_fn=embedding_factory(vectors))
+    store.add_rules(records)
+    ranker = DiverseRanker(experience_store=store)
+    assert_diverse_retrieval(ranker, classes)
+    for label in classes:
+        assert ranker.query_pool(label, pool_size=1)[0]["attack_class"] == label
+
+
+@pytest.mark.integration
+def test_diverse_retrieval_with_cached_model() -> None:
+    """Verify cross-class retrieval using the real embedding model and bootstrapped catalog."""
     ranker = DiverseRanker()
     probes = [
         "ARP poisoning TCP sequence drift ICMP redirect DNS spoofing DHCP rogue offer MAC flooding UDP flood benign spike",
@@ -259,8 +264,12 @@ def test_diverse_retrieval() -> None:
         "UDP datagrams per destination port exceed the per second rate threshold",
         "Normal legitimate benign traffic without conflicting telemetry or remediation",
     ]
+    assert_diverse_retrieval(ranker, probes)
+
+
+def assert_diverse_retrieval(ranker: DiverseRanker, probes: list[str]) -> None:
     covered_classes = set()
-    for index, query in enumerate(probes):
+    for query in probes:
         raw_candidates, diverse_rules = ranker.retrieve_diverse_rules(query, pool_size=20, k=5)
         assert len(raw_candidates) == 20
         assert len(diverse_rules) == 5

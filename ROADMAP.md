@@ -1578,3 +1578,25 @@ $ npm run build
 ✓ 31 modules transformed.
 ✓ built in 906ms
 ```
+
+## GitHub Actions pull request CI
+
+### Expected Output
+
+A pull request starts **Offline Python tests** and **React production build** on separate GitHub-hosted Ubuntu runners. The Python job runs with Python 3.11 and an empty model cache, excluding integration tests. The React job installs from the npm lockfile and builds with Node.js 22.
+
+### Actual Output
+
+`actionlint` 1.7.12 accepted the workflow. Both job commands passed locally in fresh checkouts. Python used a new 3.11.18 environment and an empty model cache. The two deselected tests were the live Docker integration test and the retrieval test that uses the cached embedding model. The React build used Node.js 22.16.0. GitHub-hosted execution is pending publication of the workflow.
+
+```text
+$ actionlint .github/workflows/pr-ci.yml
+Exit status 0
+$ python -m pytest tests -m 'not integration' -q
+243 passed, 2 deselected, 9 warnings in 15.21s
+$ npm ci
+added 17 packages, and audited 18 packages
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 825ms
+```
