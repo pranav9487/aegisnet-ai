@@ -1,0 +1,30 @@
+# Disposable benchmark lab. The regular AegisNet project uses a different network.
+services:
+  victim-client:
+    build:
+      context: ..
+      dockerfile: docker/client/Dockerfile
+    command: ["sleep", "infinity"]
+    cap_add: [NET_ADMIN]
+    networks:
+      benchmark:
+        ipv4_address: 172.29.82.10
+
+  target-server:
+    build:
+      context: ..
+      dockerfile: docker/server/Dockerfile
+    volumes:
+      - ../src/workload/server_app.py:/app/server_app.py:ro
+    command: ["python3", "/app/server_app.py"]
+    cap_add: [NET_ADMIN]
+    networks:
+      benchmark:
+        ipv4_address: 172.29.82.20
+
+networks:
+  benchmark:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.82.0/24

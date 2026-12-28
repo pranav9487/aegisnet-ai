@@ -108,6 +108,7 @@ def create_app() -> Flask:
         EVENTS=Path(os.getenv("AEGIS_EVENTS_FILE", ROOT / "logs/aegis_events.jsonl")),
         TOPOLOGY=ROOT / "data/topology_graph.json",
         DETECTORS=Path(os.getenv("AEGIS_BENCHMARK_FILE", ROOT / "logs/extended_benchmark.json")),
+        IPSEC_BENCHMARK=Path(os.getenv("AEGIS_IPSEC_BENCHMARK_FILE", ROOT / "logs/ipsec-benchmark.json")),
         ABLATION=Path(os.getenv("AEGIS_SERA_ABLATION_FILE", ROOT / "logs/sera_ablation.json")),
     )
 

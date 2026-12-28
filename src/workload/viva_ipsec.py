@@ -5,7 +5,7 @@ import fcntl
 import re
 import secrets
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -29,9 +29,10 @@ class Flow:
     destination: str
     server_port_field: str
     spi: int
+    source_peer: str | None = None
 
     def direction(self, peer: str) -> str:
-        source_peer = CLIENT if self.source == evidence.CLIENT_IP else SERVER
+        source_peer = self.source_peer or (CLIENT if self.source == evidence.CLIENT_IP else SERVER)
         return "out" if peer == source_peer else "in"
 
     def endpoints(self, prefix: str = "") -> str:
@@ -98,16 +99,19 @@ def _overlaps_http(flow: Flow, peer: str, lines: list[str]) -> bool:
     )
 
 
-def _inspect_peer(peer: str) -> PeerEntries:
-    raw = evidence._docker_exec(peer, evidence._STATE_CMD)
+def _inspect_peer(peer: str, *, flows: tuple[Flow, ...] = FLOWS,
+                  execute: Callable[[str, list[str]], str] | None = None) -> PeerEntries:
+    execute = execute or evidence._docker_exec
+    raw = execute(peer, evidence._STATE_CMD)
     states = set()
-    for association in evidence.parse_esp_counters(raw):
-        flow = next((item for item in FLOWS if item.matches_state(association)), None)
+    endpoints = flows[0].source, flows[0].destination
+    for association in evidence.parse_esp_counters(raw, endpoints=endpoints):
+        flow = next((item for item in flows if item.matches_state(association)), None)
         if flow is None or flow in states:
             raise evidence.EvidenceError(f"{peer} has other ESP state for the viva peers. Existing IPsec was preserved.")
         states.add(flow)
 
-    raw = evidence._docker_exec(peer, POLICY_LIST)
+    raw = execute(peer, POLICY_LIST)
     policies = set()
     for block in re.split(r"(?=^src )", raw, flags=re.MULTILINE):
         lines = [" ".join(line.split()) for line in block.splitlines() if line.strip()]
@@ -115,7 +119,7 @@ def _inspect_peer(peer: str) -> PeerEntries:
             continue
         if not block.startswith("src "):
             raise evidence.EvidenceError(f"Could not interpret the {peer} XFRM policy list.")
-        for flow in FLOWS:
+        for flow in flows:
             if flow.owns_policy(peer, lines) and flow not in policies:
                 policies.add(flow)
             elif _overlaps_http(flow, peer, lines):
@@ -149,21 +153,26 @@ def _remove_entries(snapshot: dict[str, PeerEntries]) -> None:
 
 
 def _install() -> None:
+    install_transport(FLOWS, _apply_batches)
+
+
+def install_transport(flows: tuple[Flow, ...], apply_batches: Callable[[dict[str, list[str]]], None]) -> None:
+    """Install managed ESP transport entries using the caller's lab-scoped executor."""
     # One key and salt per direction. Send them through stdin and keep them out of files and output.
-    keys = {flow: secrets.token_hex(36) for flow in FLOWS}
-    _apply_batches({
+    keys = {flow: secrets.token_hex(36) for flow in flows}
+    apply_batches({
         peer: [
             f"xfrm state add {flow.endpoints()} {flow.esp()} mode transport reqid {REQID} "
             f"aead rfc4106(gcm(aes)) 0x{keys[flow]} 128"
-            for flow in FLOWS
+            for flow in flows
         ]
         for peer in PEERS
     })
-    _apply_batches({
+    apply_batches({
         peer: [
             f"xfrm policy add {flow.policy(peer)} priority {PRIORITY} tmpl {flow.endpoints()} "
             f"{flow.esp()} reqid {REQID} mode transport level required"
-            for flow in FLOWS
+            for flow in flows
         ]
         for peer in PEERS
     })
