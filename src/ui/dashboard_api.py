@@ -8,9 +8,9 @@ from pathlib import Path
 from flask import Flask, Response, jsonify
 from jsonschema import ValidationError
 
-from src.ui.event_normalizer import METRICS, NormalizedAlert
+from src.ui.event_normalizer import METRICS, NormalizedAlert, feed_records
 from src.ui.dashboard_workflows import (
-    MAX_ALERTS, SIMULATIONS, create_workflows, feed_alert, feed_records, public_preview, simulation,
+    MAX_ALERTS, SIMULATIONS, create_workflows, feed_alert, public_preview, simulation,
 )
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 
@@ -116,6 +116,8 @@ def create_app() -> Flask:
         RULES=ROOT / "data/raw_rules",
         REVIEWS=Path(os.getenv("AEGIS_REVIEWS_FILE", ROOT / "logs/decision_reviews.db")),
         FAILURES=Path(os.getenv("AEGIS_FAILURE_HISTORY_FILE", ROOT / "logs/recovery_failures.db")),
+        DEFENSE_WORKFLOWS=Path(os.getenv("AEGIS_DEFENSE_WORKFLOWS_FILE", ROOT / "logs/defense_workflows.db")),
+        EVALUATIONS=Path(os.getenv("AEGIS_EVALUATIONS_FILE", ROOT / "logs/evaluations.db")),
     )
     app.register_blueprint(create_workflows())
 

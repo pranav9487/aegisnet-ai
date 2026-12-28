@@ -20,6 +20,10 @@ _STAGES = {
     "health_check": "Health check",
     "rollback": "Rollback recorded",
 }
+_EVENT_SOURCES = {
+    "triage": {"orchestrator"}, "policy": {"orchestrator"}, "policy_validated": {"orchestrator"},
+    "enforcement": {"enforcer"}, "health_check": {"verifier"}, "rollback": {"enforcer", "verifier"},
+}
 
 
 def identifier(value: object) -> str | None:
@@ -70,6 +74,21 @@ def incident_event(record: dict) -> dict | None:
     if not (alert_ref or policy_id):
         return None
 
+    producer = record.get("source")
+    provenance = "live" if isinstance(producer, str) and producer in _EVENT_SOURCES[kind] else "unverified"
+    for entry in (record, data):
+        origin = entry.get("source")
+        if entry.get("replay") or origin in ("fixture", "replay"):
+            provenance = "replay"
+            break
+        if entry.get("simulated") or entry.get("dry_run") or origin in ("simulation", "benchmark"):
+            provenance = "simulated"
+    if provenance != "replay" and any((ref or "").upper().startswith(("DEMO-", "SIM-", "TEST-"))
+                                      for ref in (alert_ref, policy_id)):
+        provenance = "simulated"
+
+    probe = None
+    ipsec_applied = None
     details = []
     rule_ids = ()
     impact = None
@@ -112,7 +131,8 @@ def incident_event(record: dict) -> dict | None:
     elif kind == "enforcement":
         if data.get("mac_isolation") is True:
             details.append("MAC isolation reported")
-        if data.get("ipsec_applied") is True:
+        ipsec_applied = data.get("ipsec_applied") is True
+        if ipsec_applied:
             details.append("IPsec applied")
     elif kind == "health_check":
         if data.get("passed") is True:
@@ -127,6 +147,16 @@ def incident_event(record: dict) -> dict | None:
                        if isinstance(mode, str) else "Probe mode unrecorded")
         if data.get("rollback_triggered") is True:
             details.append("Rollback triggered")
+        passed = data.get("passed")
+        probe = {
+            "passed": passed if type(passed) is bool else None,
+            "latency_ms": latency if type(latency) in (int, float) and math.isfinite(latency) and latency >= 0 else None,
+            "rollback": data.get("rollback_triggered") is True,
+        }
+        if mode == "simulated" and provenance != "replay":
+            provenance = "simulated"
+        elif mode != "active" and provenance == "live":
+            provenance = "unverified"
 
     return {
         "alert_ref": alert_ref,
@@ -138,6 +168,10 @@ def incident_event(record: dict) -> dict | None:
         "rule_ids": rule_ids,
         "impact": impact,
         "review": review,
+        "provenance": provenance,
+        "probe": probe,
+        "ipsec_applied": ipsec_applied,
+        "mac_isolation": data.get("mac_isolation") is True if kind == "enforcement" else None,
     }
 
 

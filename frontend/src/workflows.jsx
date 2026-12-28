@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
-import { readApi, writeApi } from "./api.js";
-import { detectorLabel } from "./model.js";
+import { downloadApi, readApi, writeApi } from "./api.js";
+import { detectorLabel, labels, scenarios as replayClasses } from "./model.js";
 
 const scenarios = ["High latency", "Packet loss", "Healthy connection"];
 function timestamp(value) {
@@ -9,7 +9,7 @@ function timestamp(value) {
 }
 const query = (route, values) => route + "?" + new URLSearchParams(values);
 
-function useResource(route, poll = 0) {
+export function useResource(route, poll = 0) {
   const [revision, refresh] = useState(0);
   const [snapshot, setSnapshot] = useState({});
   useEffect(() => {
@@ -33,7 +33,7 @@ function useResource(route, poll = 0) {
     reload: () => refresh(value => value + 1) };
 }
 
-function useAction() {
+export function useAction() {
   const [state, setState] = useState({});
   async function run(route, values) {
     setState({ busy: true });
@@ -235,6 +235,36 @@ export function Reviews({selection, decisions = [], defaultFeed = "live"}) {
   </Panel>;
 }
 
+function IncidentReportDownload({scope, incidentRef}) {
+  const [format, setFormat] = useState("pdf");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    setBusy(true);
+    setError("");
+    try {
+      await downloadApi(`incident-report/${scope}/${encodeURIComponent(incidentRef)}?format=${format}`,
+        `incident-report.${format}`);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="report-download">
+    <div className="filters">
+      <Select label="Report format" value={format} onChange={setFormat} disabled={busy}
+        options={[["pdf", "PDF"], ["json", "JSON"], ["csv", "CSV"]]} />
+      <button type="button" className="secondary" disabled={busy} onClick={download}>
+        {busy ? "Preparing report…" : "Download Incident Report"}
+      </button>
+    </div>
+    <Status error={error} />
+  </div>;
+}
+
 export function Investigation({scope, incidentRef, topology}) {
   const path = scope && incidentRef ? `investigation/${scope}/${encodeURIComponent(incidentRef)}` : null;
   const {data, error} = useResource(path);
@@ -243,6 +273,7 @@ export function Investigation({scope, incidentRef, topology}) {
     <Panel title="Incident evidence and recovery">
       {path ? <Status error={error} busy={!data} /> : <p className="empty">Open an incident or a saved replay to load recorded evidence.</p>}
       {data && <>
+        <IncidentReportDownload key={path} scope={scope} incidentRef={incidentRef} />
         {data.preview && <p className="decision">Dry run · {data.preview.status} · {data.preview.reason}</p>}
         {data.rules.length ? <Table heads={["Rule", "Conditions met", "Rule guidance"]}
           rows={data.rules.map(rule => [rule.Rule, rule["Conditions met"], rule["Rule guidance"]])} />
@@ -369,6 +400,100 @@ export function Tunnel({mode}) {
     <Panel title="IPsec evidence" subtitle="Client HTTP request and target-side ESP counters">
       <button className="secondary" disabled={!live || evidence.busy} onClick={() => evidence.run("ipsec-evidence", {})}>Check client request</button>
       {live && <><Status error={evidence.error} busy={evidence.busy} /><EspEvidence data={evidence.result} /></>}
+    </Panel>
+  </div>;
+}
+
+export function DefenseWorkflow() {
+  const [source, setSource] = useState("example");
+  const [mode, setMode] = useState("monitor");
+  const [example, setExample] = useState("DNS_SPOOF_MITM");
+  const [incident, setIncident] = useState("");
+  const [probe, setProbe] = useState("Healthy connection");
+  const [selection, setSelection] = useState(null);
+  const history = useResource("defense-workflows");
+  const feed = useResource(source === "live" ? "incidents" : null, 10000);
+  const action = useAction();
+  const active = action.result?.run?.id === selection ? action.result.run
+    : history.data?.runs.find(run => run.id === selection);
+  const recordedAlerts = feed.data?.alerts ?? [];
+  const recordedRef = recordedAlerts.some(alert => alert.id === incident) ? incident : recordedAlerts[0]?.id;
+  const modeOptions = [["monitor", "Monitor Only"], ["assisted", "Assisted"], ["autonomous", "Autonomous"]];
+  const modeLabel = value => modeOptions.find(([key]) => key === value)?.[1];
+  const live = source === "live";
+
+  async function runWorkflow(route, parameters) {
+    const result = await action.run(route, parameters);
+    if (result) setSelection(result.run.id);
+    history.reload();
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    runWorkflow("defense-workflows", {
+      scope: live ? "live" : replayClasses.includes(example) ? "fixture" : "simulation",
+      ref: live ? recordedRef : example,
+      mode: live ? "monitor" : mode,
+      scenario: probe
+    });
+  }
+
+  return <div className="stack">
+    <Panel title="Start a workflow" subtitle="Recorded lab alerts are read-only. Saved examples use dry-run plans and synthetic probes.">
+      <form onSubmit={submit}>
+        <div className="filters">
+          <Select label="Alert source" value={source} onChange={setSource} disabled={action.busy}
+            options={[["example", "Saved examples"], ["live", "Recorded lab alerts"]]} />
+          {live ? <Select label="Recorded alert" value={recordedRef ?? ""} onChange={setIncident}
+            options={recordedAlerts.length ? recordedAlerts.map(alert => [alert.id,
+              `${labels[alert.attack_class] ?? alert.attack_class} · ${alert.id}`]) : [["", "No alerts available"]]}
+            disabled={action.busy || !recordedRef} />
+            : <Select label="Example" value={example} onChange={setExample} disabled={action.busy}
+              options={Object.entries(labels)} />}
+          <Select label="Workflow mode" value={live ? "monitor" : mode} onChange={setMode}
+            options={live ? modeOptions.slice(0, 1) : modeOptions} disabled={action.busy || live} />
+          {!live && mode !== "monitor" && <Select label="Post-policy probe" value={probe} onChange={setProbe}
+            options={["Healthy connection", "High latency", "Packet loss"]} disabled={action.busy} />}
+        </div>
+        <button className="primary" disabled={action.busy || (live && !recordedRef)}>Run workflow</button>
+      </form>
+      {live && <Status error={feed.error} />}
+      <Status {...action} pending="Evaluating workflow…" />
+    </Panel>
+
+    {active && <Panel title="Workflow evidence" subtitle={`${active.alert_id} · ${modeLabel(active.mode)}`}>
+      <p className="notice" role="status"><strong>{active.status}</strong>
+        {" · "}{active.scope === "live" ? "Recorded evidence" : "Dry run and simulation"}</p>
+      {active.technique && <p>MITRE ATT&CK {active.technique}</p>}
+      {active.actions.length > 0 && <p>Proposed actions · {active.actions.map(action => action.replaceAll("_", " ")).join(", ")}</p>}
+      <Table heads={["Stage", "Outcome", "Evidence"]}
+        rows={active.stages.map(stage => [stage.name, stage.outcome, stage.detail || "—"])} />
+      {active.impact && <details>
+        <summary>Projected service paths</summary>
+        <Table heads={["Path", "Before", "After"]} rows={active.impact.paths.map(path => [path.name, path.before, path.after])} />
+      </details>}
+      {active.rules.length > 0 && <details>
+        <summary>Matched rules ({active.rules.length})</summary>
+        <Table heads={["Rule", "Conditions met", "Guidance"]}
+          rows={active.rules.map(rule => [rule.Rule, rule["Conditions met"], rule["Rule guidance"]])} />
+      </details>}
+      {active.status === "Awaiting approval" && <div className="filters">
+        <button className="primary" disabled={action.busy} onClick={() =>
+          runWorkflow(`defense-workflows/${active.id}/decision`, {decision: "approve", confirm: true})}>
+          Approve simulation
+        </button>
+        <button className="secondary" disabled={action.busy} onClick={() =>
+          runWorkflow(`defense-workflows/${active.id}/decision`, {decision: "reject"})}>Decline</button>
+      </div>}
+    </Panel>}
+
+    <Panel title="Recent workflow runs">
+      <Status error={history.error} />
+      {history.data?.runs.length ? <Table heads={["Started", "Alert source", "Alert class", "Mode", "Outcome"]}
+        rows={history.data.runs.map(run => [timestamp(run.started_at), run.scope === "live" ? "Recorded lab" : "Saved example",
+          labels[run.attack_class] ?? run.attack_class, modeLabel(run.mode),
+          <button className="secondary" aria-pressed={selection === run.id} disabled={action.busy} onClick={() => setSelection(run.id)}>{run.status}</button>])}
+        /> : !history.error && <p className="empty">{history.data ? "Run a workflow to save its evidence here." : "Loading workflow history…"}</p>}
     </Panel>
   </div>;
 }

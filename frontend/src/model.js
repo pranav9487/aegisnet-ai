@@ -17,12 +17,20 @@ export const samples = [
 ];
 export const sampleTopology = {
   nodes: [
+    {id: "172.28.0.1", hostname: "aegisnet-gateway", role: "GATEWAY", can_block_ip: false},
     {id: "172.28.0.10", hostname: "victim-client", role: "CLIENT", can_block_ip: false},
     {id: "172.28.0.20", hostname: "target-server", role: "SERVER", can_block_ip: false},
     {id: "172.28.0.2", hostname: "blue-ai-defender", role: "DEFENDER", can_block_ip: false},
     {id: "172.28.0.66", hostname: "red-attacker", role: "UNTRUSTED", can_block_ip: true}
   ],
-  edges: [{src: "172.28.0.10", dst: "172.28.0.20", label: "http-workload"}]
+  edges: [
+    {src: "172.28.0.10", dst: "172.28.0.20", label: "http-workload"},
+    {src: "172.28.0.10", dst: "172.28.0.20", label: "udp-heartbeat"},
+    {src: "172.28.0.66", dst: "172.28.0.20", label: "attack-path"},
+    {src: "172.28.0.2", dst: "172.28.0.10", label: "monitor"},
+    {src: "172.28.0.2", dst: "172.28.0.20", label: "monitor"},
+    {src: "172.28.0.2", dst: "172.28.0.66", label: "enforce"}
+  ]
 };
 export const sampleResults = {
   detectors: [{attack_class: "UDP_FLOOD", hits: 20, trials: 20, recall_pct: 100, replay_mttd_ms: 0.07}],

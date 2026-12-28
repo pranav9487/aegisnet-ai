@@ -33,12 +33,16 @@ from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
 from src.ui.adaptive_view import render_adaptive
+from src.ui.analytics_view import render_analytics
 from src.ui.correlation_view import render_correlation
 from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
+from src.ui.evaluation_view import render_evaluation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.incident_report_view import render_report_download
+from src.ui.incident_reports import build_report
 from src.ui.ipsec_evidence_view import render_ipsec_evidence
 from src.ui.tunnel_health_view import render_tunnel_health
 from src.ui.recovery_demo import render_recovery_demo
@@ -61,6 +65,8 @@ TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
 ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROOT / "logs" / "sera_ablation.json"))
 REVIEWS_PATH = Path(os.environ.get("AEGIS_REVIEWS_FILE", _REPO_ROOT / "logs" / "decision_reviews.db"))
 FAILURE_HISTORY_PATH = Path(os.environ.get("AEGIS_FAILURE_HISTORY_FILE", _REPO_ROOT / "logs" / "recovery_failures.db"))
+WORKFLOWS_PATH = Path(os.environ.get("AEGIS_DEFENSE_WORKFLOWS_FILE", _REPO_ROOT / "logs" / "defense_workflows.db"))
+EVALUATIONS_PATH = Path(os.environ.get("AEGIS_EVALUATIONS_FILE", _REPO_ROOT / "logs" / "evaluations.db"))
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
 EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
 
@@ -381,6 +387,8 @@ with st.sidebar:
     st.markdown("[Failure History](#failure-history)")
     st.markdown("[Tunnel health](#tunnel-health)")
     st.markdown("[IPsec Evidence Panel](#ipsec-evidence-panel)")
+    st.markdown("[Security Performance Analytics](#security-performance-analytics)")
+    st.markdown("[Automated Evaluation Center](#automated-evaluation-center)")
     if not replay_enabled:
         refresh = st.slider("Refresh interval (s)", 1, 10, 2)
         st.caption(f"Event log · {EVENTS_LOG_PATH.name}")
@@ -513,6 +521,8 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
                 "Policy": event["policy_id"] or "—",
                 "Evidence": event["details"] or "Recorded by backend",
             } for event in events])
+        report_origin = ("replay" if alert.get("replay") else "simulated") if replay_enabled else "live"
+        render_report_download(build_report(alert, report_origin, ref=ref, rules=rules, preview=preview, events=events))
         plan = preview and (preview.get("dry_run") or preview.get("output"))
         if plan:
             with st.expander("Incident dry-run plan"):
@@ -657,4 +667,7 @@ render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)
 new_recovery_run = render_recovery_demo()
 render_failure_history(FAILURE_HISTORY_PATH, new_recovery_run)
 render_tunnel_health(replay_enabled)
-render_ipsec_evidence()
+render_ipsec_evidence(EVENTS_LOG_PATH)
+render_analytics(events=EVENTS_LOG_PATH, detectors=BENCHMARK_PATH, ablation=ABLATION_REPORT_PATH,
+                 workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS)
+render_evaluation(EVALUATIONS_PATH, _REPO_ROOT / "data" / "raw_rules", CLASS_LABELS)

@@ -10,6 +10,44 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Pull request CI
+
+- **What it does** Runs the offline Python test suite with Python 3.11 and builds the React frontend with Node.js 22. The Python tests use local fixtures and temporary storage, so they need no Docker lab, API keys, or downloaded embedding model.
+- **How to use it** Open or update a pull request on GitHub. Under **Checks**, open **Offline Python tests** or **React production build** to inspect the logs. The workflow lives in [.github/workflows/pr-ci.yml](../../.github/workflows/pr-ci.yml).
+- **Run locally** Install Python dependencies with `python -m pip install -r src/requirements_dashboard_api.txt`, then run `python -m pytest tests -m 'not integration' -q` from the repository root. In `frontend`, run `npm ci` followed by `npm run build`.
+
+The real embedding retrieval test is available separately with `python -m pytest tests/test_experience_store.py::test_diverse_retrieval_with_cached_model`. It requires the cached model and a bootstrapped rule catalog.
+
+## Automated Incident Reports
+
+- **What it does** Exports the selected incident as a formatted PDF, structured JSON, or spreadsheet-ready CSV. It includes the alert, MITRE ATT&CK mapping, matched rule predicates, policy checks, linked timeline, and the recorded outcome.
+- **How to use it** In React, open **Incidents** or **Saved Replay** and choose an incident. In Streamlit, find **Incident Evidence and Recovery** and select the incident. Set **Report format** and click **Download Incident Report**.
+- **Why use it** Preserve evidence for a viva or incident review. Live, saved replay, and simulated reports are labeled, with a separate label for dry-run previews or simulated entries in a live timeline. IPsec and recovery are described only to the extent supported by linked evidence. Raw packets, commands, key material, and private notes are excluded.
+
+## Automated Evaluation Center
+
+- **What it does** Runs 20 offline trials and 20 paired benign controls for each of the seven detectors. It reports recall, alert schema validity, matching rule predicates, policy safety, and the outcome of three synthetic recovery checks.
+- **How to use it** Open **Evaluation Center** in React or **Automated Evaluation Center** in Streamlit. Click **Run offline evaluation**. Use **Evaluation history** to open an earlier run and compare it with its predecessor.
+- **Why use it** Catch regressions before a release or viva. The reports show that a healthy probe keeps the simulated policy, while high latency and packet loss trigger rollback and a follow-up probe. Policy checks use deterministic previews and dry-run validation. All results are offline evidence.
+
+## Security Performance Analytics
+
+- **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.
+- **How to use it** Open **Analytics** in React or **Security Performance Analytics** in Streamlit. Choose **Live**, **Replay**, or **Simulated**. Use the 24-hour, 7-day, or 30-day window for Live and Simulated. In either dashboard, run **Check client request** to record a completed Docker HTTP and ESP sample.
+- **Why use it** Compare outcomes with their sample counts. A dash means the required measurement is missing. Sampled HTTP success describes completed probes, and reliable live detection time or IPsec overhead needs additional baseline measurements.
+
+## Real-Time Network Topology
+
+- **What it does** Shows Docker device state, verified client-to-server IPsec, and security evidence on the same map. The defender is shown as sharing the target server’s network namespace.
+- **How to use it** Open **Topology** in React and choose **Live lab**. The view refreshes about every 10 seconds while open. Select a node to see its health, alert evidence, isolation scope, and configured links. **Sample data** shows an illustrative suspicious and isolated node without using Docker.
+- **Why use it** Compare protected service availability with observed security activity. **Suspicious** comes from a recent alert attributed to an inventory device. **Isolated** indicates a matching MAC drop rule at server input. It does not indicate that Docker disconnected the device.
+
+## Autonomous Defense Workflow
+
+- **What it does** Connects detector triage, symbolic rule matching, the existing policy checks, digital twin projections, authorization, and simulated recovery. Each run saves a timeline and its outcome to local history.
+- **How to use it** Open **Defense Workflow** in React. Use **Recorded lab alerts** for **Monitor Only** or choose **Saved examples** to practice the complete workflow. Try **DNS spoofing** in **Assisted** mode, pick **High latency**, run it, and click **Approve simulation**. Try **UDP flooding** in **Autonomous** mode with **Healthy connection** to see a low-impact response proceed automatically.
+- **Why use it** Show which evidence supported a decision, when an operator must intervene, and how a simulated rollback restores health. A blocked projection stops the run. A projection requiring review waits for approval. Execution and rollback use in-memory state, and the probes are synthetic.
+
 ## AI Decision Review and Feedback
 
 - **What it does** Lets you assess a recorded triage classification, a policy proposal or a deterministic preview. The panel shows the incident evidence, recorded triage confidence when available and feedback on similar decisions.

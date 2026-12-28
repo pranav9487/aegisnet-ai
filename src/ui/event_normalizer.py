@@ -3,12 +3,14 @@ import json
 import logging
 import math
 import os
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypedDict
 
 from src.agents.orchestrator import ATTACK_CLASS_BY_ENGINE
 
+MAX_FEED_BYTES = 512 * 1024
 METRICS = {
     "ARP_POISON_MITM": ("layer2_state", "delta_arp", "ARP binding mismatch"),
     "TCP_SESSION_HIJACK": ("layer4_state", "delta_seq", "Sequence drift (bytes)"),
@@ -97,6 +99,31 @@ def normalize_alert(raw_json: dict) -> NormalizedAlert:
         "confidence": confidence, "metric_name": label,
         "metric_value": int(metric) if isinstance(metric, bool) else metric, "raw_payload": raw_json,
     }
+
+
+def feed_records(path: Path) -> Iterator[tuple[int, dict]]:
+    """Yield complete recent records, most recent first, with stable offsets."""
+    with path.open("rb") as stream:
+        stream.seek(0, 2)
+        start = max(0, stream.tell() - MAX_FEED_BYTES)
+        # A bounded read may start within a record.
+        stream.seek(start - 1 if start else 0)
+        if start and stream.read(1) != b"\n":
+            stream.readline(MAX_FEED_BYTES)
+        offset = stream.tell()
+        data = stream.read(max(0, MAX_FEED_BYTES - (offset - start)))
+    records = []
+    for line in data.splitlines(keepends=True):
+        if not line.endswith(b"\n"):
+            break
+        try:
+            record = json.loads(line)
+        except (ValueError, UnicodeError):
+            record = None
+        if isinstance(record, dict) and not record.get("replay"):
+            records.append((offset, record))
+        offset += len(line)
+    yield from reversed(records)
 
 
 def tail_records(log_path: str | Path, last_offset: int) -> tuple[list[dict], int]:

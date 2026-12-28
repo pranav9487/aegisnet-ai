@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from dataclasses import asdict
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 import json
 import random
@@ -10,7 +11,7 @@ import sqlite3
 from threading import Lock
 import time
 
-from flask import Blueprint, abort, current_app, jsonify, request
+from flask import Blueprint, abort, current_app, jsonify, request, send_file
 from jsonschema import ValidationError
 
 from src.agents.orchestrator import preview_defense
@@ -25,43 +26,25 @@ from src.ui.ablation_view import load_ablation_report
 from src.ui.adaptive_view import comparison, example_windows, read_snapshot
 from src.ui.correlation_view import guided_replay
 from src.ui.decision_review_view import decisions_for
-from src.ui.event_normalizer import normalize_alert, read_alert
+from src.ui.defense_workflow import (
+    MODES, WorkflowConflict, decide_run, public_run, recent_runs, save_run, start_run,
+)
+from src.ui.evaluation_center import evaluation_history, run_evaluation
+from src.ui.event_normalizer import feed_records, normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
+from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
+from src.ui.security_analytics import WINDOWS, load_analytics
 from src.workload import ipsec_evidence, tunnel_health
 
-MAX_FEED_BYTES = 512 * 1024
 MAX_ALERTS = 100
 LOCAL_UI_ORIGINS = {
     f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 4173)
 }
 SIMULATIONS = {"ARP_POISON_MITM", "TCP_SESSION_HIJACK"}
-
-
-def feed_records(path: Path):
-    """Yield complete recent records, most recent first, with stable offsets."""
-    with path.open("rb") as stream:
-        stream.seek(0, 2)
-        start = max(0, stream.tell() - MAX_FEED_BYTES)
-        stream.seek(start)
-        if start:
-            stream.readline(MAX_FEED_BYTES)
-        offset = stream.tell()
-        data = stream.read(max(0, MAX_FEED_BYTES - (offset - start)))
-    records = []
-    for line in data.splitlines(keepends=True):
-        if not line.endswith(b"\n"):
-            break
-        try:
-            record = json.loads(line)
-        except (ValueError, UnicodeError):
-            record = None
-        if isinstance(record, dict) and not record.get("replay"):
-            records.append((offset, record))
-        offset += len(line)
-    yield from reversed(records)
 
 
 def feed_alert(offset: int, record: dict):
@@ -85,7 +68,7 @@ def simulation(attack_class: str):
     return event, preview_defense(raw)
 
 
-def investigation(scope: str, ref: str):
+def investigation(scope: str, ref: str, *, include_preview: bool = True):
     events = []
     replay_mode = scope != "live"
     if scope == "fixture" and ref in REPLAY_CLASSES:
@@ -104,7 +87,7 @@ def investigation(scope: str, ref: str):
         if alert is None:
             abort(404, description="The selected alert is outside the current feed.")
         events = related_events(identifier(alert["raw_payload"].get("alert_id")), reversed(events))
-        preview = preview_replay(alert) if alert["attack_class"] in DEFENSE_CLASSES else None
+        preview = preview_replay(alert) if include_preview and alert["attack_class"] in DEFENSE_CLASSES else None
     else:
         abort(404, description="Unknown incident selection.")
     rules = matching_rules(alert, load_rule_catalog(current_app.config["RULES"]))
@@ -172,6 +155,7 @@ def create_workflows() -> Blueprint:
     api = Blueprint("workflows", __name__, url_prefix="/api")
     monitors: OrderedDict[str, tuple[float, tunnel_health.Monitor]] = OrderedDict()
     monitor_lock = Lock()
+    topology_cache = DockerTopologyCache()
 
     @api.before_request
     def guard_json_actions():
@@ -194,6 +178,87 @@ def create_workflows() -> Blueprint:
             current_app.logger.warning("Dashboard workflow failed", exc_info=True)
             return jsonify(error="This workflow could not read its data or complete its check."), 503
         raise error
+
+    def evaluate_workflow(scope: str, ref: str, mode: str, scenario: str | None):
+        alert, preview, events, rules, _ = investigation(scope, ref, include_preview=scope != "live")
+        alert_id = (alert.get("incident_id") or identifier(alert["raw_payload"].get("alert_id")) or ref)
+        return start_run(scope=scope, ref=ref, mode=mode, scenario=scenario, alert=alert,
+                         alert_id=alert_id, rules=rules, preview=preview,
+                         topology=NetworkGraph(current_app.config["TOPOLOGY"]), events=events)
+
+    @api.get("/defense-workflows")
+    def workflow_history():
+        return jsonify(runs=recent_runs(current_app.config["DEFENSE_WORKFLOWS"]))
+
+    @api.post("/defense-workflows")
+    def workflow_start():
+        data = request.get_json()
+        scope, ref, mode, scenario = (data.get(key) for key in ("scope", "ref", "mode", "scenario"))
+        if scope not in ("live", "fixture", "simulation") or not identifier(ref) or mode not in MODES:
+            abort(400, description="Choose a supported alert source, incident, and workflow mode.")
+        if scope == "live" and mode != "monitor":
+            abort(400, description="Recorded lab alerts support Monitor Only.")
+        if mode == "monitor":
+            scenario = None
+        else:
+            scenario = scenario_from(data)
+        run = evaluate_workflow(scope, ref, mode, scenario)
+        save_run(current_app.config["DEFENSE_WORKFLOWS"], run)
+        return jsonify(run=public_run(run)), 201
+
+    @api.post("/defense-workflows/<run_id>/decision")
+    def workflow_decision(run_id: str):
+        data = request.get_json()
+        decision = data.get("decision")
+        if not identifier(run_id) or decision not in ("approve", "reject"):
+            abort(400, description="Choose Approve simulation or Decline.")
+        if decision == "approve" and data.get("confirm") is not True:
+            abort(400, description="Confirm approval for this run.")
+
+        def recheck(run):
+            return evaluate_workflow(run["scope"], run["ref"], "assisted", run["scenario"])
+
+        try:
+            run = decide_run(current_app.config["DEFENSE_WORKFLOWS"], run_id, decision, recheck)
+        except WorkflowConflict as exc:
+            abort(409, description=str(exc))
+        return jsonify(run=public_run(run))
+
+    @api.get("/evaluation")
+    def evaluation_runs():
+        return jsonify(runs=evaluation_history(current_app.config["EVALUATIONS"]))
+
+    @api.post("/evaluation")
+    def evaluation_run():
+        if request.get_json():
+            abort(400, description="The offline evaluation uses a fixed profile.")
+        return jsonify(run=run_evaluation(current_app.config["EVALUATIONS"], current_app.config["RULES"])), 201
+
+    @api.get("/analytics")
+    def analytics():
+        source = request.args.get("source", "live")
+        hours = request.args.get("hours", "168")
+        if source not in ("live", "replay", "simulated") or hours not in {str(value) for value in WINDOWS}:
+            abort(400, description="Choose a supported analytics source and time window.")
+        config = current_app.config
+        result = load_analytics(source, int(hours), events=config["EVENTS"], detectors=config["DETECTORS"],
+                                ablation=config["ABLATION"], workflows=config["DEFENSE_WORKFLOWS"],
+                                failures=config["FAILURES"], now=time.time())
+        return jsonify(source=source, **result)
+
+    @api.get("/topology/live")
+    def live_topology():
+        graph = NetworkGraph(current_app.config["TOPOLOGY"])
+        path = current_app.config["EVENTS"]
+        try:
+            alerts = [pair for offset, record in feed_records(path) if (pair := feed_alert(offset, record))]
+            feed_state = "Ready"
+        except FileNotFoundError:
+            alerts, feed_state = [], "Waiting for events"
+        except OSError:
+            alerts, feed_state = [], "Unavailable"
+        return jsonify(**topology_snapshot(graph, alerts, topology_cache.read(), time.time()),
+                       feed_state=feed_state)
 
     @api.get("/activity")
     def activity():
@@ -256,6 +321,21 @@ def create_workflows() -> Blueprint:
                         for stage in case.stages]}
             for case in cases
         ])
+
+    @api.get("/incident-report/<scope>/<ref>")
+    def incident_report(scope: str, ref: str):
+        file_format = request.args.get("format", "pdf").lower()
+        if file_format not in FORMATS:
+            abort(400, description="Choose PDF, JSON, or CSV.")
+        alert, preview, events, rules, _ = investigation(scope, ref)
+        origin = "replay" if scope == "fixture" else "simulated" if scope == "simulation" else "live"
+        report = build_report(alert, origin, ref=ref if scope == "live" else None,
+                              rules=rules, preview=preview, events=events)
+        try:
+            content, mime, filename = render_report(report, file_format)
+        except ImportError:
+            abort(503, description="PDF export requires ReportLab. Install project requirements or choose JSON or CSV.")
+        return send_file(BytesIO(content), mimetype=mime, as_attachment=True, download_name=filename)
 
     @api.get("/investigation/<scope>/<ref>")
     def investigate(scope, ref):
@@ -351,7 +431,9 @@ def create_workflows() -> Blueprint:
 
     @api.post("/ipsec-evidence")
     def evidence():
-        return jsonify(observation_json(ipsec_evidence.collect_evidence()))
+        observation = ipsec_evidence.collect_evidence()
+        ipsec_evidence.record_dashboard_observation(current_app.config["EVENTS"], observation)
+        return jsonify(observation_json(observation))
 
     @api.post("/tunnel")
     def tunnel():

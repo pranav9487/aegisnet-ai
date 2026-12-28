@@ -5,18 +5,15 @@ import json
 import random
 import os
 from tempfile import NamedTemporaryFile
-from time import perf_counter
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 
 from jsonschema import Draft7Validator
 from src.agents import orchestrator
 from src.agents.validator import load_schema, validate_policy
 from src.memory.diverse_ranker import evaluate_symbolic_predicate
 from src.memory.network_graph import check_gateway_protection
-from src.sensor import packet_engine
-from src.sensor.observation_replay import SCENARIOS, UNTRUSTED_MAC, replay
+from src.sensor.observation_replay import SCENARIOS, UNTRUSTED_MAC
+from src.sensor.offline_trials import paired_trials
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 def run_extended_benchmark(trials: int, seed: int, report_path: Path | None = None) -> int:
@@ -36,19 +33,11 @@ def run_extended_benchmark(trials: int, seed: int, report_path: Path | None = No
     for classification, (engine, floor) in SCENARIOS.items():
         detection_times = []
         hits = 0
-        for _ in range(trials):
-            with patch.object(packet_engine, "time", SimpleNamespace(monotonic=lambda: 1.0)):
-                started = perf_counter()
-                def on_alert(alert: dict) -> None:
-                    if alert["detection_engine"] == engine and not sample:
-                        sample.append((perf_counter() - started) * 1000)
-
-                sample = []
-                anomalous = replay(engine, True, rng, on_alert)
-                detection_times.extend(sample)
-                benign = replay(engine, False, rng)
-            false_positives += bool(benign)
-            hit = next((alert for alert in reversed(anomalous) if alert["detection_engine"] == engine), None)
+        for trial in paired_trials(engine, trials, rng):
+            if trial.elapsed_ms is not None:
+                detection_times.append(trial.elapsed_ms)
+            false_positives += trial.benign_alerted
+            hit = trial.observation
             if hit is None:
                 continue
             validator.validate(hit)
@@ -89,7 +78,8 @@ def run_extended_benchmark(trials: int, seed: int, report_path: Path | None = No
     if report_path is not None:
         report_path.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(mode="w", dir=report_path.parent, delete=False) as output:
-            json.dump({"seed": seed, "classes": results}, output)
+            json.dump({"seed": seed, "classes": results, "benign_controls": trials * len(SCENARIOS),
+                       "false_positives": false_positives}, output)
         os.replace(output.name, report_path)
     if meets_floors and unsafe_decisions == 0 and false_positives == 0:
         print("[ASSERTION OK] All seven offline detector recall floors and response-safety checks passed.")

@@ -1458,3 +1458,145 @@ $ .venv/bin/python -m pytest tests/test_decision_reviews.py -q --tb=short --show
 $ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
 197 passed, 1 deselected, 11 warnings in 28.24s
 ```
+
+## Autonomous Defense Workflow
+
+### Expected Output
+
+In React, review a recorded alert in Monitor Only mode. For saved examples, show detector classification, matching catalog rules, policy checks, the digital twin verdict, and authorization. Require approval for Assisted runs and for Autonomous runs that need review. Automatically simulate validated low-impact plans and stop any blocked plan. A failed synthetic probe must trigger an in-memory rollback, run a follow-up probe, and save the outcome in local history.
+
+Run `.venv/bin/python -m pytest tests/test_defense_workflow.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` from `frontend` for the build. Check the workflow and the existing dashboards in the browser.
+
+### Actual Output
+
+React showed DNS spoofing awaiting approval with three matching rules. After approval, the synthetic 2,500 ms check exceeded the 2,000 ms limit. The timeline recorded rollback and a passing follow-up probe as **Simulated recovery verified**. An Autonomous UDP flooding run kept the simulated response after a 55 ms probe. A recorded lab alert completed in **Monitor Only** with status **Observed**. All three runs remained visible after reload. The existing React and Streamlit DNS replay controls both showed dry-run responses. Streamlit also returned **HTTP 200 · 7.37 ms** and reported increases in ESP packets and bytes in both directions for one benign Docker request.
+
+All three commands exited with status 0. The offline regression command deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_defense_workflow.py -q --tb=short --show-capture=no
+12 passed, 1 warning in 2.02s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+222 passed, 1 deselected, 11 warnings in 32.90s
+$ npm run build
+✓ 28 modules transformed.
+✓ built in 954ms
+```
+
+## Real-Time Network Topology
+
+### Expected Output
+
+React shows the Docker service and bridge states with an interactive map of the configured inventory. The client/server link shows **Protected** only after HTTP 200 and bidirectional ESP packet and byte growth. Attribute fresh sensor alerts without labeling spoofed victims or replay evidence as live threats. Show installed server input isolation separately from suspicious activity and report when reads are unavailable. Confirm Streamlit still opens and can verify its Docker workload.
+
+Run `.venv/bin/python -m pytest tests/test_live_topology.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` from `frontend` for the build.
+
+### Actual Output
+
+The live React browser showed four running containers, the Docker bridge present, and the defender sharing the target server namespace. It reported **Protected** with **HTTP 200 · 1.48 ms** and increasing packet and byte counters both ways. The timestamp updated automatically from 05:57:33 to 05:57:45 UTC without losing the device selection. The sample browser view showed both **Suspicious** and **Isolated** and explained the scope. The running lab had no matching live MAC drop rule. IPv4 rule recognition was verified against an actual rule listing from a disposable Docker container with networking disabled. The disposable container did not support adding the Ethernet rule, so the Ethernet rule parser was verified with test data. Streamlit loaded its topology page and returned **HTTP 200 · 1.76 ms** with increasing ESP counters both ways from the main dashboard.
+
+All three commands exited with status 0. The offline run excluded the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_live_topology.py -q --tb=short --show-capture=no
+6 passed, 1 warning in 1.04s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+228 passed, 1 deselected, 10 warnings in 27.36s
+$ npm run build
+✓ 29 modules transformed.
+✓ built in 1.07s
+```
+
+## Security Performance Analytics
+
+### Expected Output
+
+Both dashboards offer independent Live, Replay, and Simulated views. Live and Simulated use time filters. Show measured alert activity, linked live policy outcomes, sampled availability, replay recall and false positives, and simulated rollback outcomes with their denominators. Missing evidence must leave the metric unavailable. A completed benign client request from either dashboard should contribute to Live. The receive-only benchmark should report the count of paired benign inputs.
+
+Run `.venv/bin/python -m pytest tests/test_security_analytics.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Build the React production dashboard and verify all three views in both browsers.
+
+### Actual Output
+
+React and Streamlit each recorded one Docker HTTP 200 request with rising bidirectional ESP packet and byte counters. Both dashboards displayed 2/2 after reading the shared live log. React showed the hourly series after selecting **Last 24 hours**. The saved replay report showed 140/140 labeled detector trials detected and 0/140 benign controls raising alerts. The SERA-IDS comparison showed 29, 28, and 19 correct guarded responses out of 29 for Rule-only, Vector top-k, and SERA-IDS. Both dashboards showed 1/1 workflow rollbacks passing follow-up in Simulated using an isolated test database. The simulation did not count as a live recovery.
+
+All three verification commands exited with status 0. The offline suite deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_security_analytics.py -q --tb=short --show-capture=no
+6 passed, 1 warning in 2.41s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+234 passed, 1 deselected, 11 warnings in 29.71s
+$ npm run build
+✓ 30 modules transformed.
+✓ built in 982ms
+```
+
+## Automated Evaluation Center
+
+### Expected Output
+
+Both dashboards start one fixed offline evaluation from **Run offline evaluation**. Show recall and benign controls for all seven detectors, validated alerts, matched rule predicates, policy safety, and synthetic recovery outcomes. Save recent reports locally and show comparisons with the previous run using the same profile. The evaluation must run without Docker, live probes, or a model provider.
+
+Run `.venv/bin/python -m pytest tests/test_evaluation_center.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` in `frontend`. Confirm both dashboard controls and shared history. Verify the seven-class CLI benchmark still runs with the shared paired-trial code.
+
+### Actual Output
+
+React and Streamlit each completed a run with 140/140 detector hits, 0/140 benign cases flagged, 11/11 policy safety checks passed, and 3/3 synthetic recovery checks passed. High latency and packet loss rolled back and passed the follow-up probe. Healthy connection kept the in-memory policy. Streamlit displayed the React report before starting its own evaluation. After reload, React displayed both saved reports and showed the previous comparable run. The head recorded for both was `58af3b1`, the base revision for the working tree used to implement this feature.
+
+The standalone seven-class CLI benchmark also reported 100% recall for all seven classes, zero unsafe decisions, and zero benign controls raising alerts. All verification commands exited with status 0. The offline pytest suite deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_evaluation_center.py -q --tb=short --show-capture=no
+5 passed, 1 warning in 2.67s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+239 passed, 1 deselected, 8 warnings in 30.87s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 1.10s
+```
+
+## Automated Incident Reports
+
+### Expected Output
+
+Both dashboards expose **Download Incident Report** for the selected incident with PDF, JSON, and CSV choices. Include the observed alert, matched rules, policy checks and response, and linked recovery evidence. Report-level provenance must distinguish live, saved replay, and simulated incidents. Linked simulated or unverified probes must retain their own labels and may not establish a live recovery outcome.
+
+Run `.venv/bin/python -m pytest tests/test_incident_reports.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` from `frontend`. Verify both dashboard controls and open the rendered PDF pages for layout review.
+
+### Actual Output
+
+React completed a saved DNS replay PDF download and exercised JSON and CSV. Streamlit showed **Saved replay incident report** for the same fixture and exposed all three native download choices. The running React API returned labeled attachments for all nine source and format combinations. The DNS replay PDF rendered as one page, and a longer simulated timeline rendered across three pages with repeated table headers. Automated tests confirmed that synthetic or unverified follow-up probes do not confirm live recovery. They also verified exclusion of raw payloads, command strings, private text, and policy key material.
+
+All three verification commands exited with status 0. The offline suite deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_incident_reports.py -q --tb=short --show-capture=no
+4 passed, 1 warning in 3.06s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+243 passed, 1 deselected, 11 warnings in 31.19s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 906ms
+```
+
+## GitHub Actions pull request CI
+
+### Expected Output
+
+A pull request starts **Offline Python tests** and **React production build** on separate GitHub-hosted Ubuntu runners. The Python job runs with Python 3.11 and an empty model cache, excluding integration tests. The React job installs from the npm lockfile and builds with Node.js 22.
+
+### Actual Output
+
+`actionlint` 1.7.12 accepted the workflow. Both job commands passed locally in fresh checkouts. Python used a new 3.11.18 environment and an empty model cache. The two deselected tests were the live Docker integration test and the retrieval test that uses the cached embedding model. The React build used Node.js 22.16.0. GitHub-hosted execution is pending publication of the workflow.
+
+```text
+$ actionlint .github/workflows/pr-ci.yml
+Exit status 0
+$ python -m pytest tests -m 'not integration' -q
+243 passed, 2 deselected, 9 warnings in 15.21s
+$ npm ci
+added 17 packages, and audited 18 packages
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 825ms
+```

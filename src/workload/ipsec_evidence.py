@@ -124,3 +124,19 @@ def collect_evidence() -> Observation:
         raise EvidenceError("The client did not report a valid HTTP response from the lab server.") from exc
     after = parse_esp_counters(_docker_exec("target-server", _STATE_CMD))
     return Observation(code, latency_ms, observed_at, before, after)
+
+
+def record_dashboard_observation(path: Path, observation: Observation) -> None:
+    """Save a completed dashboard probe without exporting individual associations."""
+    from src.events import emit_event
+
+    advancing = set()
+    for association, before in observation.before.items():
+        after = observation.after.get(association)
+        delta = after.increase_from(before) if after else None
+        if delta and delta.bytes > 0 and delta.packets > 0:
+            advancing.add((association.source, association.destination))
+    emit_event("ipsec_evidence", "dashboard", {
+        "http_status": observation.http_status, "latency_ms": observation.latency_ms,
+        "esp_directions": len(advancing),
+    }, target_path=path)

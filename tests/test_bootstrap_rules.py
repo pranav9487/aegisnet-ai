@@ -43,7 +43,7 @@ def test_bootstrap_empty_dir_fails_loudly(tmp_path) -> None:
         bootstrap_experience_rules(raw_rules_dir=str(empty_dir))
 
 
-def test_bootstrap_ingests_valid_rules(tmp_path) -> None:
+def test_bootstrap_ingests_valid_rules(tmp_path, offline_embedding_factory) -> None:
     """Verify bootstrap reads sourced JSON rule files and ingests into ChromaDB."""
     rules_dir = tmp_path / "test_rules"
     rules_dir.mkdir()
