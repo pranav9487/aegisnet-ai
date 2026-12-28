@@ -151,6 +151,9 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
 .analytics-controls [role="group"] { display:flex; gap:5px; }
 .analytics-controls [aria-pressed="true"] { color:#b1f2e2; border-color:#72dabf; background:#203a40; }
 .analytics-note + .analytics-note { margin-top:6px }
+.report-download { margin-bottom:14px; }
+.report-download .filters { margin-bottom:0; }
+.report-download .notice { margin-top:8px; }
 .evaluation-run { margin-top:0; white-space:normal; }
 .evaluation-history { max-width:450px; margin-top:14px; }
 .evaluation-metrics { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); }

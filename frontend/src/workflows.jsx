@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { readApi, writeApi } from "./api.js";
+import { downloadApi, readApi, writeApi } from "./api.js";
 import { detectorLabel, labels, scenarios as replayClasses } from "./model.js";
 
 const scenarios = ["High latency", "Packet loss", "Healthy connection"];
@@ -235,6 +235,36 @@ export function Reviews({selection, decisions = [], defaultFeed = "live"}) {
   </Panel>;
 }
 
+function IncidentReportDownload({scope, incidentRef}) {
+  const [format, setFormat] = useState("pdf");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    setBusy(true);
+    setError("");
+    try {
+      await downloadApi(`incident-report/${scope}/${encodeURIComponent(incidentRef)}?format=${format}`,
+        `incident-report.${format}`);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="report-download">
+    <div className="filters">
+      <Select label="Report format" value={format} onChange={setFormat} disabled={busy}
+        options={[["pdf", "PDF"], ["json", "JSON"], ["csv", "CSV"]]} />
+      <button type="button" className="secondary" disabled={busy} onClick={download}>
+        {busy ? "Preparing report…" : "Download Incident Report"}
+      </button>
+    </div>
+    <Status error={error} />
+  </div>;
+}
+
 export function Investigation({scope, incidentRef, topology}) {
   const path = scope && incidentRef ? `investigation/${scope}/${encodeURIComponent(incidentRef)}` : null;
   const {data, error} = useResource(path);
@@ -243,6 +273,7 @@ export function Investigation({scope, incidentRef, topology}) {
     <Panel title="Incident evidence and recovery">
       {path ? <Status error={error} busy={!data} /> : <p className="empty">Open an incident or a saved replay to load recorded evidence.</p>}
       {data && <>
+        <IncidentReportDownload key={path} scope={scope} incidentRef={incidentRef} />
         {data.preview && <p className="decision">Dry run · {data.preview.status} · {data.preview.reason}</p>}
         {data.rules.length ? <Table heads={["Rule", "Conditions met", "Rule guidance"]}
           rows={data.rules.map(rule => [rule.Rule, rule["Conditions met"], rule["Rule guidance"]])} />

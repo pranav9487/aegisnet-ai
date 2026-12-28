@@ -41,6 +41,8 @@ from src.ui.evaluation_view import render_evaluation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.incident_report_view import render_report_download
+from src.ui.incident_reports import build_report
 from src.ui.ipsec_evidence_view import render_ipsec_evidence
 from src.ui.tunnel_health_view import render_tunnel_health
 from src.ui.recovery_demo import render_recovery_demo
@@ -519,6 +521,8 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
                 "Policy": event["policy_id"] or "—",
                 "Evidence": event["details"] or "Recorded by backend",
             } for event in events])
+        report_origin = ("replay" if alert.get("replay") else "simulated") if replay_enabled else "live"
+        render_report_download(build_report(alert, report_origin, ref=ref, rules=rules, preview=preview, events=events))
         plan = preview and (preview.get("dry_run") or preview.get("output"))
         if plan:
             with st.expander("Incident dry-run plan"):

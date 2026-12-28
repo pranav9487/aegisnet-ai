@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Automated Incident Reports
+
+- **What it does** Exports the selected incident as a formatted PDF, structured JSON, or spreadsheet-ready CSV. It includes the alert, MITRE ATT&CK mapping, matched rule predicates, policy checks, linked timeline, and the recorded outcome.
+- **How to use it** In React, open **Incidents** or **Saved Replay** and choose an incident. In Streamlit, find **Incident Evidence and Recovery** and select the incident. Set **Report format** and click **Download Incident Report**.
+- **Why use it** Preserve evidence for a viva or incident review. Live, saved replay, and simulated reports are labeled, with a separate label for dry-run previews or simulated entries in a live timeline. IPsec and recovery are described only to the extent supported by linked evidence. Raw packets, commands, key material, and private notes are excluded.
+
 ## Automated Evaluation Center
 
 - **What it does** Runs 20 offline trials and 20 paired benign controls for each of the seven detectors. It reports recall, alert schema validity, matching rule predicates, policy safety, and the outcome of three synthetic recovery checks.

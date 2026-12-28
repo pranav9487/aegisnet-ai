@@ -1554,3 +1554,27 @@ $ npm run build
 ✓ 31 modules transformed.
 ✓ built in 1.10s
 ```
+
+## Automated Incident Reports
+
+### Expected Output
+
+Both dashboards expose **Download Incident Report** for the selected incident with PDF, JSON, and CSV choices. Include the observed alert, matched rules, policy checks and response, and linked recovery evidence. Report-level provenance must distinguish live, saved replay, and simulated incidents. Linked simulated or unverified probes must retain their own labels and may not establish a live recovery outcome.
+
+Run `.venv/bin/python -m pytest tests/test_incident_reports.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` from `frontend`. Verify both dashboard controls and open the rendered PDF pages for layout review.
+
+### Actual Output
+
+React completed a saved DNS replay PDF download and exercised JSON and CSV. Streamlit showed **Saved replay incident report** for the same fixture and exposed all three native download choices. The running React API returned labeled attachments for all nine source and format combinations. The DNS replay PDF rendered as one page, and a longer simulated timeline rendered across three pages with repeated table headers. Automated tests confirmed that synthetic or unverified follow-up probes do not confirm live recovery. They also verified exclusion of raw payloads, command strings, private text, and policy key material.
+
+All three verification commands exited with status 0. The offline suite deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_incident_reports.py -q --tb=short --show-capture=no
+4 passed, 1 warning in 3.06s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+243 passed, 1 deselected, 11 warnings in 31.19s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 906ms
+```

@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from dataclasses import asdict
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 import json
 import random
@@ -10,7 +11,7 @@ import sqlite3
 from threading import Lock
 import time
 
-from flask import Blueprint, abort, current_app, jsonify, request
+from flask import Blueprint, abort, current_app, jsonify, request, send_file
 from jsonschema import ValidationError
 
 from src.agents.orchestrator import preview_defense
@@ -33,6 +34,7 @@ from src.ui.event_normalizer import feed_records, normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 from src.ui.security_analytics import WINDOWS, load_analytics
@@ -319,6 +321,21 @@ def create_workflows() -> Blueprint:
                         for stage in case.stages]}
             for case in cases
         ])
+
+    @api.get("/incident-report/<scope>/<ref>")
+    def incident_report(scope: str, ref: str):
+        file_format = request.args.get("format", "pdf").lower()
+        if file_format not in FORMATS:
+            abort(400, description="Choose PDF, JSON, or CSV.")
+        alert, preview, events, rules, _ = investigation(scope, ref)
+        origin = "replay" if scope == "fixture" else "simulated" if scope == "simulation" else "live"
+        report = build_report(alert, origin, ref=ref if scope == "live" else None,
+                              rules=rules, preview=preview, events=events)
+        try:
+            content, mime, filename = render_report(report, file_format)
+        except ImportError:
+            abort(503, description="PDF export requires ReportLab. Install project requirements or choose JSON or CSV.")
+        return send_file(BytesIO(content), mimetype=mime, as_attachment=True, download_name=filename)
 
     @api.get("/investigation/<scope>/<ref>")
     def investigate(scope, ref):

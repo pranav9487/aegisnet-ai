@@ -22,6 +22,7 @@ jsonschema>=4.22.0
 streamlit>=1.38.0
 plotly>=5.22.0
 pandas>=2.2.0
+reportlab>=4.4,<5
 
 # Testing & Development Utilities
 pytest>=8.2.0
