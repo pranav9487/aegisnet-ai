@@ -1530,3 +1530,27 @@ $ npm run build
 ✓ 30 modules transformed.
 ✓ built in 982ms
 ```
+
+## Automated Evaluation Center
+
+### Expected Output
+
+Both dashboards start one fixed offline evaluation from **Run offline evaluation**. Show recall and benign controls for all seven detectors, validated alerts, matched rule predicates, policy safety, and synthetic recovery outcomes. Save recent reports locally and show comparisons with the previous run using the same profile. The evaluation must run without Docker, live probes, or a model provider.
+
+Run `.venv/bin/python -m pytest tests/test_evaluation_center.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` in `frontend`. Confirm both dashboard controls and shared history. Verify the seven-class CLI benchmark still runs with the shared paired-trial code.
+
+### Actual Output
+
+React and Streamlit each completed a run with 140/140 detector hits, 0/140 benign cases flagged, 11/11 policy safety checks passed, and 3/3 synthetic recovery checks passed. High latency and packet loss rolled back and passed the follow-up probe. Healthy connection kept the in-memory policy. Streamlit displayed the React report before starting its own evaluation. After reload, React displayed both saved reports and showed the previous comparable run. The head recorded for both was `58af3b1`, the base revision for the working tree used to implement this feature.
+
+The standalone seven-class CLI benchmark also reported 100% recall for all seven classes, zero unsafe decisions, and zero benign controls raising alerts. All verification commands exited with status 0. The offline pytest suite deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_evaluation_center.py -q --tb=short --show-capture=no
+5 passed, 1 warning in 2.67s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+239 passed, 1 deselected, 8 warnings in 30.87s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 1.10s
+```

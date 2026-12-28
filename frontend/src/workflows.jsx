@@ -33,7 +33,7 @@ export function useResource(route, poll = 0) {
     reload: () => refresh(value => value + 1) };
 }
 
-function useAction() {
+export function useAction() {
   const [state, setState] = useState({});
   async function run(route, values) {
     setState({ busy: true });

@@ -151,6 +151,12 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
 .analytics-controls [role="group"] { display:flex; gap:5px; }
 .analytics-controls [aria-pressed="true"] { color:#b1f2e2; border-color:#72dabf; background:#203a40; }
 .analytics-note + .analytics-note { margin-top:6px }
+.evaluation-run { margin-top:0; white-space:normal; }
+.evaluation-history { max-width:450px; margin-top:14px; }
+.evaluation-metrics { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); }
+.evaluation-check { padding:3px 8px; border-radius:5px; font-size:.76rem; font-weight:700; }
+.evaluation-check.passed { background:#203c34; color:#b0f2ca; }
+.evaluation-check.failed { background:#48303b; color:#ffc4ca; }
 .analytics-metrics { grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); margin-block:0 }
 .analytics-trend { display:grid; gap:8px; }
 .analytics-trend-row { display:grid; grid-template-columns:minmax(65px,105px) 1fr; gap:10px; align-items:center; }

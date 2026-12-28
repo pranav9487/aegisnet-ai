@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { detectorLabel, labels, samples, sampleTopology, sampleResults, scenarios } from "./model.js";
 import { LiveTopology } from "./topology.jsx";
 import { SecurityAnalytics } from "./analytics.jsx";
+import { EvaluationCenter } from "./evaluation.jsx";
 
 import { AblationDetails, ActivityLog, Adaptive, Correlation, DefenseWorkflow, Investigation, Recovery, Reviews, Tunnel } from "./workflows.jsx";
 
@@ -9,7 +10,7 @@ const simulations = ["ARP_POISON_MITM", "TCP_SESSION_HIJACK"];
 
 const pages = [
   ["Overview", "▦"], ["Incidents", "◎"], ["Topology", "⌘"],
-  ["Benchmarks", "▥"], ["Analytics", "▤"], ["Saved Replay", "▷"], ["Adaptive", "≈"],
+  ["Benchmarks", "▥"], ["Analytics", "▤"], ["Evaluation Center", "▣"], ["Saved Replay", "▷"], ["Adaptive", "≈"],
   ["Correlation", "↔"], ["Decision Reviews", "✓"], ["Defense Workflow", "⛨"], ["Recovery", "↺"], ["Tunnel", "⇄"]
 ];
 
@@ -105,6 +106,7 @@ export function Dashboard({
     Topology: "Watch lab devices, verified IPsec, and recent security evidence.",
     Benchmarks: "Compare offline detector recall and response accuracy.",
     Analytics: "Review live performance, offline benchmarks, and simulated outcomes.",
+    "Evaluation Center": "Check detector coverage, policy safety, and simulated recovery in one offline run.",
      "Saved Replay": "Inspect detector observations and their dry-run responses.",
     Adaptive: "Compare live or example traffic with learned limits.",
     Correlation: "Investigate alerts that share an observed source.",
@@ -154,7 +156,7 @@ export function Dashboard({
       <header className="topbar"><span>Docker lab</span><span className={"connection " + mode}><i aria-hidden="true"/>{connection}</span></header>
       <div className="content">
         <header className="intro"><div><h1>{page}</h1><p>{subtitle[page]}</p></div>
-          {selectMode && page !== "Analytics" && <label className="view-picker">Data source<select value={mode} onChange={e => selectMode(e.target.value)}>
+          {selectMode && !["Analytics", "Evaluation Center"].includes(page) && <label className="view-picker">Data source<select value={mode} onChange={e => selectMode(e.target.value)}>
             <option value="live">Live lab</option><option value="sample">Sample data</option>
           </select></label>}
         </header>
@@ -193,6 +195,7 @@ export function Dashboard({
         {page === "Topology" && <LiveTopology inventory={topology} alerts={alerts} mode={mode} openIncident={openIncident} />}
         {page === "Benchmarks" && <div className="stack"><Benchmarks results={results} />{mode === "live" && <AblationDetails />}</div>}
         {page === "Analytics" && <SecurityAnalytics />}
+        {page === "Evaluation Center" && <EvaluationCenter />}
         {page === "Adaptive" && <Adaptive mode={mode} />}
         {page === "Correlation" && <Correlation mode={mode} openIncident={openIncident} />}
         {page === "Decision Reviews" && <Reviews defaultFeed={mode === "sample" ? "replay" : "live"} />}

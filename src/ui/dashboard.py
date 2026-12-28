@@ -37,6 +37,7 @@ from src.ui.analytics_view import render_analytics
 from src.ui.correlation_view import render_correlation
 from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
+from src.ui.evaluation_view import render_evaluation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
@@ -63,6 +64,7 @@ ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROO
 REVIEWS_PATH = Path(os.environ.get("AEGIS_REVIEWS_FILE", _REPO_ROOT / "logs" / "decision_reviews.db"))
 FAILURE_HISTORY_PATH = Path(os.environ.get("AEGIS_FAILURE_HISTORY_FILE", _REPO_ROOT / "logs" / "recovery_failures.db"))
 WORKFLOWS_PATH = Path(os.environ.get("AEGIS_DEFENSE_WORKFLOWS_FILE", _REPO_ROOT / "logs" / "defense_workflows.db"))
+EVALUATIONS_PATH = Path(os.environ.get("AEGIS_EVALUATIONS_FILE", _REPO_ROOT / "logs" / "evaluations.db"))
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
 EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
 
@@ -384,6 +386,7 @@ with st.sidebar:
     st.markdown("[Tunnel health](#tunnel-health)")
     st.markdown("[IPsec Evidence Panel](#ipsec-evidence-panel)")
     st.markdown("[Security Performance Analytics](#security-performance-analytics)")
+    st.markdown("[Automated Evaluation Center](#automated-evaluation-center)")
     if not replay_enabled:
         refresh = st.slider("Refresh interval (s)", 1, 10, 2)
         st.caption(f"Event log · {EVENTS_LOG_PATH.name}")
@@ -663,3 +666,4 @@ render_tunnel_health(replay_enabled)
 render_ipsec_evidence(EVENTS_LOG_PATH)
 render_analytics(events=EVENTS_LOG_PATH, detectors=BENCHMARK_PATH, ablation=ABLATION_REPORT_PATH,
                  workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS)
+render_evaluation(EVALUATIONS_PATH, _REPO_ROOT / "data" / "raw_rules", CLASS_LABELS)

@@ -33,7 +33,7 @@ import os
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 # ---------------------------------------------------------------------------
 # Constants & configuration
@@ -234,7 +234,10 @@ class PacketEngine:
         seq_drift_threshold: int = SEQ_DRIFT_THRESHOLD,
         dup_ack_threshold: int = DUP_ACK_THRESHOLD,
         trusted_dhcp_server_mac: str = TRUSTED_DHCP_SERVER_MAC,
+        *,
+        monotonic: Callable[[], float] | None = None,
     ) -> None:
+        self._monotonic = monotonic if monotonic is not None else lambda: time.monotonic()
         self.arp_table: Dict[str, str] = {}
         self.tcp_streams: Dict[Any, "_StreamState"] = {}
         self.entropy_spike_threshold_pct = entropy_spike_threshold_pct
@@ -365,7 +368,7 @@ class PacketEngine:
         if not observed:
             return
         transaction = (ip.dst, udp.dport, message.id, hostname)
-        now = time.monotonic()
+        now = self._monotonic()
         previous = self._dns_responses.pop(transaction, None)
         conflicting = (
             previous is not None and now - previous[0] <= DNS_RESPONSE_WINDOW_SECONDS
@@ -401,7 +404,7 @@ class PacketEngine:
 
     def _check_udp_rate(self, datagram: Any) -> None:
         """Count observed IPv4 UDP arrivals per destination port in a sliding window."""
-        now = time.monotonic()
+        now = self._monotonic()
         cutoff = now - UDP_WINDOW_SECONDS
         while self._udp_arrivals and self._udp_arrivals[0][0] <= cutoff:
             _, port = self._udp_arrivals.popleft()
@@ -449,7 +452,7 @@ class PacketEngine:
 
     def _check_source_mac_rate(self, source_mac: str) -> None:
         """Count distinct sources observed in the last second on this interface."""
-        now = time.monotonic()
+        now = self._monotonic()
         cutoff = now - MAC_FLOOD_WINDOW_SECONDS
         while self._source_macs and next(iter(self._source_macs.values())) <= cutoff:
             self._source_macs.popitem(last=False)
@@ -507,7 +510,7 @@ class PacketEngine:
         transaction = (bootp.xid, bootp.chaddr[:bootp.hlen])
         lease_options = {name: options[name] for name in DHCP_OFFER_OPTIONS if name in options}
         offer = (server_mac, bootp.yiaddr, lease_options)
-        now = time.monotonic()
+        now = self._monotonic()
         previous = self._dhcp_offers.pop(transaction, None)
         conflicting_offers = (
             previous is not None

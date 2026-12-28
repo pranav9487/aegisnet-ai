@@ -28,6 +28,7 @@ from src.ui.decision_review_view import decisions_for
 from src.ui.defense_workflow import (
     MODES, WorkflowConflict, decide_run, public_run, recent_runs, save_run, start_run,
 )
+from src.ui.evaluation_center import evaluation_history, run_evaluation
 from src.ui.event_normalizer import feed_records, normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
@@ -220,6 +221,16 @@ def create_workflows() -> Blueprint:
         except WorkflowConflict as exc:
             abort(409, description=str(exc))
         return jsonify(run=public_run(run))
+
+    @api.get("/evaluation")
+    def evaluation_runs():
+        return jsonify(runs=evaluation_history(current_app.config["EVALUATIONS"]))
+
+    @api.post("/evaluation")
+    def evaluation_run():
+        if request.get_json():
+            abort(400, description="The offline evaluation uses a fixed profile.")
+        return jsonify(run=run_evaluation(current_app.config["EVALUATIONS"], current_app.config["RULES"])), 201
 
     @api.get("/analytics")
     def analytics():

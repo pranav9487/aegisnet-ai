@@ -44,7 +44,8 @@ class DecodedObservation:
 
 
 def replay(engine_name: str, anomalous: bool, rng: random.Random,
-           on_alert: Callable[[dict], None] | None = None) -> list[dict]:
+           on_alert: Callable[[dict], None] | None = None, *,
+           monotonic: Callable[[], float] | None = None) -> list[dict]:
     """Run one randomized, in-memory observation scenario through the real sensor."""
     alerts = []
     def record(alert: dict) -> None:
@@ -52,7 +53,7 @@ def replay(engine_name: str, anomalous: bool, rng: random.Random,
         if on_alert is not None:
             on_alert(alert)
 
-    sensor = packet_engine.PacketEngine(alert_callback=record)
+    sensor = packet_engine.PacketEngine(alert_callback=record, monotonic=monotonic)
 
     def observe(layers: dict) -> None:
         sensor.process_packet(DecodedObservation(layers))

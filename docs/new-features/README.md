@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Automated Evaluation Center
+
+- **What it does** Runs 20 offline trials and 20 paired benign controls for each of the seven detectors. It reports recall, alert schema validity, matching rule predicates, policy safety, and the outcome of three synthetic recovery checks.
+- **How to use it** Open **Evaluation Center** in React or **Automated Evaluation Center** in Streamlit. Click **Run offline evaluation**. Use **Evaluation history** to open an earlier run and compare it with its predecessor.
+- **Why use it** Catch regressions before a release or viva. The reports show that a healthy probe keeps the simulated policy, while high latency and packet loss trigger rollback and a follow-up probe. Policy checks use deterministic previews and dry-run validation. All results are offline evidence.
+
 ## Security Performance Analytics
 
 - **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.
