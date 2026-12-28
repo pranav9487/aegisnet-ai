@@ -1,0 +1,394 @@
+"""Investigation, demonstration, and lab health routes for the React dashboard."""
+from collections import OrderedDict
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+import json
+import random
+from secrets import token_urlsafe
+import sqlite3
+from threading import Lock
+import time
+
+from flask import Blueprint, abort, current_app, jsonify, request
+from jsonschema import ValidationError
+
+from src.agents.orchestrator import preview_defense
+from src.enforcer.defenses import DEFENSE_CLASSES
+from src.memory.decision_reviews import NOTE_LIMIT, VERDICTS, export_evidence, load_reviews, save_review
+from src.memory.defense_impact import simulate_impact
+from src.memory.failure_history import DemoFailure, load_demo_failures, save_demo_failure
+from src.memory.network_graph import NetworkGraph
+from src.sensor.adaptive import WARMUP
+from src.sensor.packet_engine import MAC_FLOOD_THRESHOLD, UDP_RATE_THRESHOLD
+from src.ui.ablation_view import load_ablation_report
+from src.ui.adaptive_view import comparison, example_windows, read_snapshot
+from src.ui.correlation_view import guided_replay
+from src.ui.decision_review_view import decisions_for
+from src.ui.event_normalizer import normalize_alert, read_alert
+from src.ui.incident_correlation import correlate
+from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
+from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
+from src.workload import ipsec_evidence, tunnel_health
+
+MAX_FEED_BYTES = 512 * 1024
+MAX_ALERTS = 100
+LOCAL_UI_ORIGINS = {
+    f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 4173)
+}
+SIMULATIONS = {"ARP_POISON_MITM", "TCP_SESSION_HIJACK"}
+
+
+def feed_records(path: Path):
+    """Yield complete recent records, most recent first, with stable offsets."""
+    with path.open("rb") as stream:
+        stream.seek(0, 2)
+        start = max(0, stream.tell() - MAX_FEED_BYTES)
+        stream.seek(start)
+        if start:
+            stream.readline(MAX_FEED_BYTES)
+        offset = stream.tell()
+        data = stream.read(max(0, MAX_FEED_BYTES - (offset - start)))
+    records = []
+    for line in data.splitlines(keepends=True):
+        if not line.endswith(b"\n"):
+            break
+        try:
+            record = json.loads(line)
+        except (ValueError, UnicodeError):
+            record = None
+        if isinstance(record, dict) and not record.get("replay"):
+            records.append((offset, record))
+        offset += len(line)
+    yield from reversed(records)
+
+
+def feed_alert(offset: int, record: dict):
+    event = read_alert(record)
+    if not event:
+        return None
+    raw = event["raw_payload"]
+    if raw.get("replay") or (raw.get("source") == "fixture" and raw.get("replay") is not False):
+        return None
+    return identifier(raw.get("alert_id")) or f"LOG-{offset}", event
+
+
+def simulation(attack_class: str):
+    """Evaluate the existing decoded observations in memory."""
+    from src.sensor.observation_replay import SCENARIOS as INPUTS, replay
+
+    engine = INPUTS[attack_class][0]
+    raw = next(row for row in replay(engine, True, random.Random(42)) if row["detection_engine"] == engine)
+    raw["alert_id"] = f"DEMO-{attack_class}"
+    event = normalize_alert(raw)
+    return event, preview_defense(raw)
+
+
+def investigation(scope: str, ref: str):
+    events = []
+    replay_mode = scope != "live"
+    if scope == "fixture" and ref in REPLAY_CLASSES:
+        alert = replay_alert(ref)
+        preview = preview_replay(alert)
+    elif scope == "simulation" and ref in SIMULATIONS:
+        alert, preview = simulation(ref)
+    elif scope == "live" and identifier(ref):
+        alert = None
+        for offset, record in feed_records(current_app.config["EVENTS"]):
+            pair = feed_alert(offset, record)
+            if pair and pair[0] == ref and alert is None:
+                alert = pair[1]
+            if event := incident_event(record):
+                events.append(event)
+        if alert is None:
+            abort(404, description="The selected alert is outside the current feed.")
+        events = related_events(identifier(alert["raw_payload"].get("alert_id")), reversed(events))
+        preview = preview_replay(alert) if alert["attack_class"] in DEFENSE_CLASSES else None
+    else:
+        abort(404, description="Unknown incident selection.")
+    rules = matching_rules(alert, load_rule_catalog(current_app.config["RULES"]))
+    decisions = decisions_for(alert, replay_mode, preview, events, rules)
+    return alert, preview, events, rules, decisions
+
+
+def public_preview(preview: dict | None) -> dict | None:
+    if not preview:
+        return None
+    return {
+        "status": preview["status"],
+        "reason": preview.get("reason"),
+        "actions": [item["action"] for item in preview.get("mitigations", [])],
+        "ipsec_proposed": preview.get("ipsec_proposed", False),
+    }
+
+
+def observation_json(observation: ipsec_evidence.Observation) -> dict:
+    rows = []
+    advancing = set()
+    for association in sorted(observation.before.keys() | observation.after.keys()):
+        before = observation.before.get(association)
+        after = observation.after.get(association)
+        delta = after.increase_from(before) if before and after else None
+        direction = ("Client → Server" if association.source == ipsec_evidence.CLIENT_IP
+                     else "Server → Client")
+        if delta and delta.bytes > 0 and delta.packets > 0:
+            advancing.add(direction)
+        rows.append({
+            "direction": direction, "spi": f"0x{association.spi:08x}", "mode": association.mode,
+            "before": asdict(before) if before else None, "after": asdict(after) if after else None,
+            "delta": asdict(delta) if delta else None,
+        })
+    return {"http_status": observation.http_status, "latency_ms": observation.latency_ms,
+            "observed_at": observation.observed_at, "rows": rows, "advancing": len(advancing)}
+
+
+def monitor_json(monitor: tunnel_health.Monitor) -> dict:
+    sample = monitor.last
+    repair = monitor.last_recovery
+    return {
+        "armed": monitor.armed, "confirming": monitor.missing_since is not None,
+        "checked": monitor.checked, "attempts": monitor.attempts,
+        "status": sample.status if sample else None, "detail": sample.detail if sample else None,
+        "evidence": observation_json(sample.verification.observation)
+        if sample and sample.verification else None,
+        "repair": {"mode": repair.mode, "outcome": repair.outcome, "finished": repair.finished,
+                   "elapsed_ms": repair.elapsed_ms} if repair else None,
+    }
+
+
+def serialize_review(review) -> dict:
+    return {**asdict(review), "id": review.decision.decision_id}
+
+
+def scenario_from(data) -> str:
+    scenario = data.get("scenario")
+    if not isinstance(scenario, str) or scenario not in SCENARIOS:
+        abort(400, description="Choose a supported recovery scenario.")
+    return scenario
+
+
+def create_workflows() -> Blueprint:
+    api = Blueprint("workflows", __name__, url_prefix="/api")
+    monitors: OrderedDict[str, tuple[float, tunnel_health.Monitor]] = OrderedDict()
+    monitor_lock = Lock()
+
+    @api.before_request
+    def guard_json_actions():
+        if request.method == "POST":
+            if not request.is_json:
+                abort(415, description="Send a JSON request.")
+            origin = request.headers.get("Origin")
+            if origin and origin not in LOCAL_UI_ORIGINS | {request.host_url.rstrip("/")}:
+                abort(403, description="Open the local dashboard to use this action.")
+            if not isinstance(request.get_json(), dict):
+                abort(400, description="Expected a JSON object.")
+
+    @api.errorhandler(Exception)
+    def workflow_error(error):
+        from werkzeug.exceptions import HTTPException
+
+        if isinstance(error, HTTPException):
+            return jsonify(error=error.description), error.code
+        if isinstance(error, (OSError, ValueError, KeyError, sqlite3.Error, ValidationError, ipsec_evidence.EvidenceError)):
+            current_app.logger.warning("Dashboard workflow failed", exc_info=True)
+            return jsonify(error="This workflow could not read its data or complete its check."), 503
+        raise error
+
+    @api.get("/activity")
+    def activity():
+        rows = []
+        path = current_app.config["EVENTS"]
+        if path.exists():
+            for offset, record in feed_records(path):
+                if event := incident_event(record):
+                    rows.append({key: event[key] for key in ("stage", "timestamp", "policy_id", "details", "alert_ref")})
+                elif pair := feed_alert(offset, record):
+                    ref, alert = pair
+                    stamp = alert["timestamp"]
+                    date = datetime.fromtimestamp(stamp, timezone.utc) if stamp and 0 <= stamp < 253402300800 else None
+                    rows.append({"stage": "Sensor", "timestamp": date, "policy_id": None,
+                                 "details": alert["attack_class"], "alert_ref": ref})
+                if len(rows) >= 30:
+                    break
+        return jsonify(rows=rows)
+
+    @api.get("/adaptive")
+    def adaptive():
+        example = request.args.get("source") == "example"
+        if example:
+            ended, windows = None, example_windows()
+        else:
+            try:
+                ended, windows = read_snapshot(current_app.config["ADAPTIVE"])
+            except FileNotFoundError:
+                return jsonify(windows=[], state="waiting")
+        limits = {"udp": UDP_RATE_THRESHOLD, "mac": MAC_FLOOD_THRESHOLD}
+        return jsonify(windows=[
+            {key: {**window[key], "comparison": comparison(window[key], fixed)}
+             for key, fixed in limits.items()} for window in windows
+        ], limits=limits, warmup=WARMUP, ended_at=ended,
+            state="example" if example else "stale" if not -2 <= time.time() - ended <= 5 else "live")
+
+    @api.get("/correlation")
+    def correlation():
+        seconds = request.args.get("window", 60, type=int)
+        if seconds not in (10, 60, 300):
+            abort(400, description="Choose a correlation window of 10, 60, or 300 seconds.")
+        guided = request.args.get("source") == "guided"
+        if guided:
+            alerts = guided_replay()
+        else:
+            alerts = []
+            path = current_app.config["EVENTS"]
+            if path.exists():
+                for offset, record in feed_records(path):
+                    if pair := feed_alert(offset, record):
+                        alerts.append(pair[1])
+                        if len(alerts) >= MAX_ALERTS:
+                            break
+        graph = NetworkGraph(current_app.config["TOPOLOGY"])
+        cases = correlate(alerts, graph, replay_enabled=guided, window_seconds=seconds)
+        fixture_by_ref = {alert["raw_payload"]["alert_id"]: alert["attack_class"] for alert in alerts} if guided else {}
+        return jsonify(cases=[
+            {**asdict(case), "severity": case.severity, "duration": case.duration, "classes": case.classes,
+             "stages": [{**asdict(stage), "selection": fixture_by_ref.get(stage.ref, stage.ref)}
+                        for stage in case.stages]}
+            for case in cases
+        ])
+
+    @api.get("/investigation/<scope>/<ref>")
+    def investigate(scope, ref):
+        _, preview, events, rules, decisions = investigation(scope, ref)
+        return jsonify(rules=rules, preview=public_preview(preview), events=[
+            {key: event[key] for key in ("stage", "timestamp", "policy_id", "details", "rule_ids")}
+            for event in events
+        ], decisions=[{**asdict(decision), "id": decision.decision_id} for decision in decisions])
+
+    @api.get("/impact")
+    def impact():
+        graph = NetworkGraph(current_app.config["TOPOLOGY"])
+        mode = request.args.get("mode")
+        if mode == "isolation":
+            node = graph.get_node(request.args.get("source", ""))
+            if not node:
+                abort(400, description="Choose a source from the lab inventory.")
+            proposal = {"status": "Would isolate source MAC", "target_mac": node["mac"]}
+        elif mode == "proposal":
+            _, preview, events, _, _ = investigation(request.args.get("scope", ""),
+                                                     request.args.get("ref", ""))
+            proposal = preview
+            if not proposal:
+                policy = next((entry for entry in reversed(events) if entry["kind"] == "policy"), None)
+                if policy and any(entry["kind"] == "policy_validated" and entry["policy_id"] == policy["policy_id"]
+                                  for entry in events):
+                    proposal = policy["impact"]
+            if not proposal:
+                abort(404, description="No validated proposal is available for this incident.")
+        elif mode == "baseline":
+            proposal = {"status": "No change"}
+        else:
+            abort(400, description="Choose a comparison mode.")
+        return jsonify(asdict(simulate_impact(graph, proposal)))
+
+    @api.get("/reviews")
+    def reviews():
+        rows = load_reviews(current_app.config["REVIEWS"], replay=request.args.get("feed") == "replay")
+        return jsonify(reviews=[serialize_review(row) for row in rows], verdicts=VERDICTS, note_limit=NOTE_LIMIT)
+
+    @api.post("/reviews")
+    def review_save():
+        data = request.get_json()
+        for key in ("scope", "ref", "id", "verdict", "note"):
+            if not isinstance(data.get(key), str):
+                abort(400, description="Supply an incident, decision, verdict, and note.")
+        if data["verdict"] not in VERDICTS or len(data["note"]) > NOTE_LIMIT:
+            abort(400, description=f"Choose a verdict and use at most {NOTE_LIMIT} characters.")
+        if data["scope"] in ("saved-live", "saved-replay"):
+            stored = load_reviews(current_app.config["REVIEWS"], replay=data["scope"] == "saved-replay",
+                                  decision_id=data["id"])
+            decision = stored[0].decision if stored else None
+        else:
+            decisions = investigation(data["scope"], data["ref"])[-1]
+            decision = next((item for item in decisions if item.decision_id == data["id"]), None)
+        if decision is None:
+            abort(404, description="This decision is no longer available for review.")
+        saved = save_review(current_app.config["REVIEWS"], decision, data["verdict"], data["note"])
+        return jsonify(review=serialize_review(saved), evidence=json.loads(export_evidence(decision, saved)))
+
+    @api.get("/failure-history")
+    def failures():
+        return jsonify(failures=[{**asdict(row), "reason": row.reason}
+                                for row in load_demo_failures(current_app.config["FAILURES"])])
+
+    @api.post("/recovery-demo")
+    def recovery():
+        result = run_recovery_demo(scenario_from(request.get_json()))
+        if (result.failure_id and result.failure_confidence is not None
+                and result.post_policy["rollback_triggered"] and not result.policy_active):
+            post = result.post_policy
+            save_demo_failure(current_app.config["FAILURES"], DemoFailure(
+                result.failure_id, result.scenario, DEMO_POLICY_ID, datetime.now(timezone.utc).isoformat(),
+                post["latency_ms"], result.threshold_ms, post["icmp_ok"], post["http_ok"],
+                bool(result.follow_up and result.follow_up["passed"]), result.failure_confidence,
+            ))
+        return jsonify(asdict(result))
+
+    @api.post("/repeat-case")
+    def repeat_case():
+        scenario = scenario_from(request.get_json())
+        matches = load_demo_failures(current_app.config["FAILURES"], match=(scenario, DEMO_POLICY_ID))
+        match = matches[0] if matches else None
+        return jsonify(scenario=scenario, recommendation="MONITOR_ONLY" if match else None,
+                       match={**asdict(match), "reason": match.reason} if match else None)
+
+    @api.get("/ablation")
+    def ablation():
+        try:
+            return jsonify(load_ablation_report(current_app.config["ABLATION"]))
+        except FileNotFoundError:
+            abort(404, description="Generate the SERA-IDS ablation report to compare individual cases.")
+
+    @api.post("/ipsec-evidence")
+    def evidence():
+        return jsonify(observation_json(ipsec_evidence.collect_evidence()))
+
+    @api.post("/tunnel")
+    def tunnel():
+        data = request.get_json()
+        action = data.get("action")
+        token = data.get("token")
+        if action not in ("check", "poll", "arm", "disarm", "repair"):
+            abort(400, description="Choose a supported tunnel action.")
+        if token is not None and (not isinstance(token, str) or len(token) != 32):
+            abort(400, description="Invalid tunnel session.")
+        with monitor_lock:
+            now = time.monotonic()
+            while monitors and now - next(iter(monitors.values()))[0] > 45:
+                monitors.popitem(last=False)
+            entry = monitors.get(token)
+            if entry is None:
+                if action in ("repair", "arm"):
+                    abort(409, description="Check tunnel health again before requesting repair.")
+                token = token_urlsafe(24)
+            monitor = entry[1] if entry else tunnel_health.Monitor()
+            if action == "repair":
+                if data.get("confirm") is not True or not monitor.last or monitor.last.status != "Incomplete":
+                    abort(409, description="Confirm repair after a check reports missing managed entries.")
+                monitor.tick(manual=True)
+            elif action == "arm":
+                if data.get("confirm") is not True:
+                    abort(400, description="Confirm one automatic repair.")
+                monitor.disarm()
+                monitor.armed = True
+            elif action == "disarm":
+                monitor.disarm()
+            else:
+                monitor.tick(force=action == "check")
+            monitors[token] = (time.monotonic(), monitor)
+            monitors.move_to_end(token)
+            if len(monitors) > 30:
+                monitors.popitem(last=False)
+            return jsonify(token=token, **monitor_json(monitor))
+
+    return api

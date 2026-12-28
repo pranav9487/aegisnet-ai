@@ -9,8 +9,7 @@ Run React alongside the current Streamlit dashboard. Local Streamlit stays on po
 | 3. Connect React | Poll a bounded live feed, load topology and reports, and preview one saved fixture on request. | Live and sample data are distinguished. Missing reports and connection problems have visible states. Verify both dashboards independently. |
 | 4. Expand parity | Bring over adaptive charts, correlation, review, incident evidence links, rollback demo, and tunnel evidence. | Compare React and Streamlit with the same data. Keep Docker access and policy checks in Python. Define authorization before adding controls that can change lab state. |
 
-The first React release covers phases 1–3. Streamlit remains the complete interface, including the tunnel monitor and recovery controls. The React API reads existing lab artifacts and evaluates approved saved summaries in dry run. It uses the same fixture and defense validation as Streamlit.
-
+React now includes the investigation, adaptive thresholds, correlated alerts, reviews, recovery, and tunnel workflows. It uses the existing Python functions for rule matching, impact projection, feedback, the health verifier, and Docker IPsec. ARP and TCP replay evaluate decoded observations in the Flask process. Streamlit continues to use its own interface for the same lab operations.
 
 ## Run locally
 
@@ -37,12 +36,17 @@ Open the [React dashboard](http://localhost:5173/) or the [Streamlit dashboard](
 | `GET /api/incidents` | Up to 100 normalized live alerts from the latest log segment |
 | `GET /api/topology` | Lab hosts and configured links |
 | `GET /api/benchmarks` | Detector recall and ablation summaries |
-| `GET /api/replays/<attack_class>` | Saved fixture evidence and validated dry-run actions |
+| `GET /api/replays/<attack_class>`, `GET /api/simulations/<attack_class>` | Saved fixture or in-memory ARP and TCP observation with a dry-run response |
+| `GET /api/activity`, `GET /api/investigation/<scope>/<ref>` | Recent activity, matching rules, validated previews, and recorded outcomes |
+| `GET /api/adaptive`, `GET /api/correlation`, `GET /api/impact` | Threshold comparisons, alert timelines, and projected defense impact |
+| `GET /api/ablation` | Validated SERA-IDS comparison by method, class, and case |
+| `GET /api/reviews`, `POST /api/reviews` | Read or save local analyst feedback |
+| `GET /api/failure-history`, `POST /api/recovery-demo`, `POST /api/repeat-case` | Synthetic recovery and its persisted history |
+| `POST /api/tunnel`, `POST /api/ipsec-evidence` | Local Docker tunnel checks, confirmed repair, and HTTP/ESP evidence |
 
 ## Verification
 
-- Streamlit checks before promoting the existing commits to local `master` returned `15 passed, 11 warnings`.
-- The new Flask contract tests returned `9 passed`. The offline branch suite returned `206 passed, 1 deselected, 11 warnings`. The deselected case requires launching a live attack.
-- `npm ci` and `npm run build` succeeded from the WSL checkout with Node.js 22.
-- The connected React browser loaded 100 live observations, five lab nodes, both benchmark reports, a filtered sample incident and five validated dry-run fixtures.
-- With React and Flask running, Streamlit returned HTTP 200 in 1.79 ms and showed ESP packet and byte increases in both directions.
+- The Vite production build succeeded. The offline Python suite passed 210 tests. The live attack integration test was excluded.
+- In React, the guided baseline detected an adaptive-only crossing. A 10-second guided correlation returned two alerts and linked to the DNS replay. The impact simulator blocked a protected client projection. Feedback persisted in an isolated review database and exposed the evidence export control.
+- A high-latency recovery demo rolled back in React, and the repeat case returned `MONITOR_ONLY` from isolated failure history. ARP and TCP displayed dry-run responses. The ablation report loaded method, class, and case details.
+- Both running dashboards returned HTTP 200 with ESP packet and byte growth in both directions. Streamlit also displayed the DNS replay badge and incident ID. The automatic repair decision and its confirmation interval were verified with controlled API test data.

@@ -1,9 +1,14 @@
 import React, { useState } from "react";
 import { detectorLabel, labels, samples, sampleTopology, sampleResults, scenarios } from "./model.js";
 
+import { AblationDetails, ActivityLog, Adaptive, Correlation, Investigation, Recovery, Reviews, Tunnel } from "./workflows.jsx";
+
+const simulations = ["ARP_POISON_MITM", "TCP_SESSION_HIJACK"];
+
 const pages = [
   ["Overview", "▦"], ["Incidents", "◎"], ["Topology", "⌘"],
-  ["Benchmarks", "▥"], ["Saved Replay", "▷"]
+  ["Benchmarks", "▥"], ["Saved Replay", "▷"], ["Adaptive", "≈"],
+  ["Correlation", "↔"], ["Decision Reviews", "✓"], ["Recovery", "↺"], ["Tunnel", "⇄"]
 ];
 
 function utc(value) {
@@ -113,21 +118,38 @@ export function Dashboard({
     Incidents: "Filter recent observations by detector and severity.",
     Topology: "Review the lab inventory and configured connections.",
     Benchmarks: "Compare offline detector recall and response accuracy.",
-    "Saved Replay": "Inspect a recorded detector alert and its validated dry-run response."
+     "Saved Replay": "Inspect detector observations and their dry-run responses.",
+    Adaptive: "Compare live or example traffic with learned limits.",
+    Correlation: "Investigate alerts that share an observed source.",
+    "Decision Reviews": "Read and export recorded analyst feedback.",
+    Recovery: "See when the verifier rolls back a simulated policy.",
+    Tunnel: "Check the Docker link and inspect IPsec evidence."
   };
 
-  async function handleReplay(event) {
-    event.preventDefault();
+  async function loadReplay(attackClass) {
     setReplay(null);
     setReplayError("");
     setRunning(true);
     try {
-      setReplay(await runReplay(scenario));
+      setReplay({...await runReplay(attackClass), attackClass});
     } catch (error) {
       setReplayError(error.message);
     } finally {
       setRunning(false);
     }
+  }
+
+  function openIncident(scope, ref) {
+    if (scope === "fixture") {
+      setPage("Saved Replay");
+      setScenario(ref);
+      loadReplay(ref);
+      return;
+    }
+    setDetector("");
+    setSeverity("");
+    setSelectedId(ref);
+    setPage("Incidents");
   }
 
   return <div className="layout">
@@ -162,8 +184,9 @@ export function Dashboard({
           <Card title="Recent alerts" action={<button className="secondary" onClick={() => setPage("Incidents")}>View incidents <span aria-hidden="true">→</span></button>}>
             <IncidentTable alerts={alerts.slice(0, 6)} select={id => {setDetector(""); setSeverity(""); setSelectedId(id); setPage("Incidents");}} />
           </Card>
+          {mode === "live" && <ActivityLog />}
         </>}
-        {page === "Incidents" && <div className="columns">
+        {page === "Incidents" && <div className="stack"><div className="columns">
           <Card title="Alert feed" subtitle={visible.length + " matching observations"} action={mode === "live" && <button className="secondary" onClick={refresh}>Refresh</button>}>
             <div className="filters">
               <label>Detector<select value={detector} onChange={e => setDetector(e.target.value)}><option value="">All detectors</option>
@@ -176,14 +199,22 @@ export function Dashboard({
             <IncidentTable alerts={visible} selected={selected} select={setSelectedId} />
           </Card>
           <Card title="Selected incident"><Evidence incident={selected} /></Card>
+        </div>
+          <Investigation scope={mode === "live" && selected ? "live" : null} incidentRef={selected?.id} topology={topology} />
         </div>}
         {page === "Topology" && <Topology data={topology} />}
-        {page === "Benchmarks" && <Benchmarks results={results} />}
-        {page === "Saved Replay" && <div className="columns replay">
+        {page === "Benchmarks" && <div className="stack"><Benchmarks results={results} />{mode === "live" && <AblationDetails />}</div>}
+        {page === "Adaptive" && <Adaptive mode={mode} />}
+        {page === "Correlation" && <Correlation mode={mode} openIncident={openIncident} />}
+        {page === "Decision Reviews" && <Reviews defaultFeed={mode === "sample" ? "replay" : "live"} />}
+        {page === "Recovery" && <Recovery />}
+        {page === "Tunnel" && <Tunnel mode={mode} />}
+        {page === "Saved Replay" && <div className="stack"><div className="columns replay">
           <Card title="Choose a fixture" subtitle="Saved summaries · no live traffic">
-            <form onSubmit={handleReplay}>
+            <form onSubmit={event => { event.preventDefault(); loadReplay(scenario); }}>
               <label>Scenario<select value={scenario} onChange={e => setScenario(e.target.value)} disabled={running}>
-                {scenarios.map(key => <option value={key} key={key}>{labels[key]}</option>)}
+                <optgroup label="Saved fixtures">{scenarios.map(key => <option value={key} key={key}>{labels[key]}</option>)}</optgroup>
+                <optgroup label="In-memory observations">{simulations.map(key => <option value={key} key={key}>{labels[key]}</option>)}</optgroup>
               </select></label>
               <button className="primary" disabled={running || !runReplay}>{running ? "Checking fixture…" : "Preview response"}</button>
               {!runReplay && <p className="empty">Connect the Python API to run a fixture.</p>}
@@ -196,6 +227,9 @@ export function Dashboard({
               {replay.actions.length > 0 && <ul>{replay.actions.map((action, index) => <li key={index}>{action.replaceAll("_", " ")}</li>)}</ul>}
             </div>
           </> : <p className="empty" role="status">{running ? "Evaluating the saved alert…" : "A validated response will appear here after preview."}</p>}</Card>
+        </div>
+          {replay && <Investigation scope={replay.source === "simulation" ? "simulation" : "fixture"}
+            incidentRef={replay.attackClass} topology={topology} />}
         </div>}
       </div>
     </main>

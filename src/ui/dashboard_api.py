@@ -8,12 +8,13 @@ from pathlib import Path
 from flask import Flask, Response, jsonify
 from jsonschema import ValidationError
 
-from src.ui.event_normalizer import METRICS, NormalizedAlert, read_alert
+from src.ui.event_normalizer import METRICS, NormalizedAlert
+from src.ui.dashboard_workflows import (
+    MAX_ALERTS, SIMULATIONS, create_workflows, feed_alert, feed_records, public_preview, simulation,
+)
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 
 ROOT = Path(__file__).resolve().parents[2]
-MAX_FEED_BYTES = 512 * 1024
-MAX_ALERTS = 100
 METHOD_NAMES = {
     "rule_only": "Rule-only",
     "vector_top_k": "Vector top-k",
@@ -43,30 +44,17 @@ def public_alert(event: NormalizedAlert, alert_id: str) -> dict:
 
 def recent_alerts(path: Path) -> list[dict]:
     """Scan a bounded slice, ignoring incomplete lines and recorded replays."""
-    with path.open("rb") as stream:
-        start = max(0, os.fstat(stream.fileno()).st_size - MAX_FEED_BYTES)
-        stream.seek(start)
-        data = stream.read(MAX_FEED_BYTES)
-    lines = data.split(b"\n")
     alerts = []
     seen = set()
-    for index in range(len(lines) - 2, 0 if start else -1, -1):
-        try:
-            record = json.loads(lines[index])
-        except (UnicodeError, ValueError):
+    for offset, record in feed_records(path):
+        pair = feed_alert(offset, record)
+        if not pair:
             continue
-        if not isinstance(record, dict) or record.get("replay"):
+        ref, event = pair
+        if ref in seen:
             continue
-        event = read_alert(record)
-        if not event or event["raw_payload"].get("replay"):
-            continue
-        alert_id = event["raw_payload"].get("alert_id")
-        if not isinstance(alert_id, str) or not alert_id:
-            alert_id = f"LOG-{start}-{index}"
-        if alert_id in seen:
-            continue
-        seen.add(alert_id)
-        alerts.append(public_alert(event, alert_id))
+        seen.add(ref)
+        alerts.append(public_alert(event, ref))
         if len(alerts) == MAX_ALERTS:
             break
     return alerts
@@ -122,6 +110,14 @@ def create_app() -> Flask:
         DETECTORS=Path(os.getenv("AEGIS_BENCHMARK_FILE", ROOT / "logs/extended_benchmark.json")),
         ABLATION=Path(os.getenv("AEGIS_SERA_ABLATION_FILE", ROOT / "logs/sera_ablation.json")),
     )
+
+    app.config.update(
+        ADAPTIVE=app.config["EVENTS"].with_name("adaptive_rates.json"),
+        RULES=ROOT / "data/raw_rules",
+        REVIEWS=Path(os.getenv("AEGIS_REVIEWS_FILE", ROOT / "logs/decision_reviews.db")),
+        FAILURES=Path(os.getenv("AEGIS_FAILURE_HISTORY_FILE", ROOT / "logs/recovery_failures.db")),
+    )
+    app.register_blueprint(create_workflows())
 
     @app.after_request
     def disable_cache(response: Response) -> Response:
@@ -185,5 +181,13 @@ def create_app() -> Flask:
             actions=[item["action"] for item in result["mitigations"]],
             mode="dry_run",
         )
+
+    @app.get("/api/simulations/<attack_class>")
+    def simulated_observation(attack_class: str) -> Response | tuple[Response, int]:
+        if attack_class not in SIMULATIONS:
+            return jsonify(error="Choose an ARP or TCP observation."), 404
+        event, preview = simulation(attack_class)
+        return jsonify(alert=public_alert(event, event["raw_payload"]["alert_id"]),
+                       **public_preview(preview), mode="dry_run", source="simulation")
 
     return app

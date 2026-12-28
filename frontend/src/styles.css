@@ -108,3 +108,19 @@ form .empty { margin-top:10px }
   .intro { flex-wrap:wrap }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important } }
+
+.workflow-metrics { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); margin-block: 12px }
+.workflow-form { display:grid; gap:8px; margin-block:14px }
+.workflow-form button { justify-self:start }
+.filters { align-items:end; margin-block: 10px }
+.check-option { display:flex; align-items:center; gap:7px; min-height:36px }
+.check-option input { accent-color:var(--accent) }
+textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-radius:6px; padding:8px; font:inherit; min-height:72px; resize:vertical }
+.traffic-chart { display:flex; position:relative; align-items:stretch; height:145px; margin:14px 0 5px; border-bottom:1px solid var(--border); gap:2px }
+.traffic-column { flex:1; min-width:0; position:relative }
+.traffic-chart span { position:absolute; left:0; right:0 }
+.traffic-count { bottom:0; background:#5ba7db; opacity:.78 }
+.learned-marker,.median-marker,.fixed-line { border-top:2px solid #edb55f }
+.median-marker { border-color:#63e1ad }
+.fixed-line { border-color:#f48a9c; z-index:1 }
+.decision + .table-scroll { margin-top:10px }

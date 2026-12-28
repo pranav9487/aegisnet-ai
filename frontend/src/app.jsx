@@ -76,6 +76,7 @@ export function App() {
     results={sample ? sampleResults : results}
     mode={mode} connection={connection} feedMessage={feedMessage}
     selectMode={setMode} refresh={() => refresh(value => value + 1)}
-    runReplay={scenario => readApi("replays/" + encodeURIComponent(scenario))}
+    runReplay={scenario => readApi((["ARP_POISON_MITM", "TCP_SESSION_HIJACK"].includes(scenario)
+      ? "simulations/" : "replays/") + encodeURIComponent(scenario))}
   />;
 }

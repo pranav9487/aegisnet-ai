@@ -110,8 +110,10 @@ See the [main Docker lab verification](ipsec-viva-verification.md) for measured 
 
 See the [project roadmap](../../ROADMAP.md) for verification results and open milestones.
 
-## React dashboard preview
+## React dashboard
 
-- **What it does** Provides a separate browser dashboard for recent alerts, detector evidence, topology, offline benchmarks, and the five saved replay fixtures.
-- **How to use it** Follow the [React and Flask startup instructions](react-dashboard-plan.md#run-locally). Use **Live lab** for logged observations or **Sample data** for a guided example. In **Saved Replay**, select a scenario and click **Preview response**.
-- **Why use it** Explore a dedicated incident interface while keeping the full Streamlit dashboard available for the viva. The first React release is read-only apart from selecting and evaluating a saved dry-run preview.
+- **What it does** Provides the lab overview, topology, alert investigation, adaptive baselines, correlation, decision reviews, benchmark comparison, recovery demo, and live tunnel checks alongside Streamlit.
+- **How to use it** Start Flask and Vite from the [React startup guide](react-dashboard-plan.md#run-locally). In **Saved Replay**, select DNS spoofing and click **Preview response**. The result includes matched rules, the validated dry-run proposal, the impact simulator, and the feedback form. The ARP and TCP options evaluate in-memory observations.
+- **How to investigate** In **Adaptive**, choose **Guided example** to compare thresholds. In **Correlation**, select **Guided replay** and a 10- or 60-second window, then select a linked alert to open the fixture. Use **Decision Reviews** to revisit persisted feedback and export evidence. Private notes stay in the local database.
+- **How to verify recovery** In **Recovery**, run **High latency** and repeat the same case to see the stored rollback and monitoring recommendation. In **Tunnel**, use **Live lab** and select **Check tunnel now** or **Check client request**. Restore uses the managed Docker link and requires confirmation. The 10-second monitor can be armed explicitly for one automatic attempt while the panel is open.
+- **Why use it** The React and Streamlit dashboards read the same reports and local databases, so you can choose the interface that suits your investigation or viva.
