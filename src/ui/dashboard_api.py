@@ -116,6 +116,7 @@ def create_app() -> Flask:
         RULES=ROOT / "data/raw_rules",
         REVIEWS=Path(os.getenv("AEGIS_REVIEWS_FILE", ROOT / "logs/decision_reviews.db")),
         FAILURES=Path(os.getenv("AEGIS_FAILURE_HISTORY_FILE", ROOT / "logs/recovery_failures.db")),
+        DEFENSE_WORKFLOWS=Path(os.getenv("AEGIS_DEFENSE_WORKFLOWS_FILE", ROOT / "logs/defense_workflows.db")),
     )
     app.register_blueprint(create_workflows())
 

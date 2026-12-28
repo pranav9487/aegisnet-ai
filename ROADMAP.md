@@ -1458,3 +1458,27 @@ $ .venv/bin/python -m pytest tests/test_decision_reviews.py -q --tb=short --show
 $ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
 197 passed, 1 deselected, 11 warnings in 28.24s
 ```
+
+## Autonomous Defense Workflow
+
+### Expected Output
+
+In React, review a recorded alert in Monitor Only mode. For saved examples, show detector classification, matching catalog rules, policy checks, the digital twin verdict, and authorization. Require approval for Assisted runs and for Autonomous runs that need review. Automatically simulate validated low-impact plans and stop any blocked plan. A failed synthetic probe must trigger an in-memory rollback, run a follow-up probe, and save the outcome in local history.
+
+Run `.venv/bin/python -m pytest tests/test_defense_workflow.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` from `frontend` for the build. Check the workflow and the existing dashboards in the browser.
+
+### Actual Output
+
+React showed DNS spoofing awaiting approval with three matching rules. After approval, the synthetic 2,500 ms check exceeded the 2,000 ms limit. The timeline recorded rollback and a passing follow-up probe as **Simulated recovery verified**. An Autonomous UDP flooding run kept the simulated response after a 55 ms probe. A recorded lab alert completed in **Monitor Only** with status **Observed**. All three runs remained visible after reload. The existing React and Streamlit DNS replay controls both showed dry-run responses. Streamlit also returned **HTTP 200 · 7.37 ms** and reported increases in ESP packets and bytes in both directions for one benign Docker request.
+
+All three commands exited with status 0. The offline regression command deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_defense_workflow.py -q --tb=short --show-capture=no
+12 passed, 1 warning in 2.02s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+222 passed, 1 deselected, 11 warnings in 32.90s
+$ npm run build
+✓ 28 modules transformed.
+✓ built in 954ms
+```

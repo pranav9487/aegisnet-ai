@@ -25,6 +25,9 @@ from src.ui.ablation_view import load_ablation_report
 from src.ui.adaptive_view import comparison, example_windows, read_snapshot
 from src.ui.correlation_view import guided_replay
 from src.ui.decision_review_view import decisions_for
+from src.ui.defense_workflow import (
+    MODES, WorkflowConflict, decide_run, public_run, recent_runs, save_run, start_run,
+)
 from src.ui.event_normalizer import normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
@@ -85,7 +88,7 @@ def simulation(attack_class: str):
     return event, preview_defense(raw)
 
 
-def investigation(scope: str, ref: str):
+def investigation(scope: str, ref: str, *, include_preview: bool = True):
     events = []
     replay_mode = scope != "live"
     if scope == "fixture" and ref in REPLAY_CLASSES:
@@ -104,7 +107,7 @@ def investigation(scope: str, ref: str):
         if alert is None:
             abort(404, description="The selected alert is outside the current feed.")
         events = related_events(identifier(alert["raw_payload"].get("alert_id")), reversed(events))
-        preview = preview_replay(alert) if alert["attack_class"] in DEFENSE_CLASSES else None
+        preview = preview_replay(alert) if include_preview and alert["attack_class"] in DEFENSE_CLASSES else None
     else:
         abort(404, description="Unknown incident selection.")
     rules = matching_rules(alert, load_rule_catalog(current_app.config["RULES"]))
@@ -194,6 +197,51 @@ def create_workflows() -> Blueprint:
             current_app.logger.warning("Dashboard workflow failed", exc_info=True)
             return jsonify(error="This workflow could not read its data or complete its check."), 503
         raise error
+
+    def evaluate_workflow(scope: str, ref: str, mode: str, scenario: str | None):
+        alert, preview, events, rules, _ = investigation(scope, ref, include_preview=scope != "live")
+        alert_id = (alert.get("incident_id") or identifier(alert["raw_payload"].get("alert_id")) or ref)
+        return start_run(scope=scope, ref=ref, mode=mode, scenario=scenario, alert=alert,
+                         alert_id=alert_id, rules=rules, preview=preview,
+                         topology=NetworkGraph(current_app.config["TOPOLOGY"]), events=events)
+
+    @api.get("/defense-workflows")
+    def workflow_history():
+        return jsonify(runs=recent_runs(current_app.config["DEFENSE_WORKFLOWS"]))
+
+    @api.post("/defense-workflows")
+    def workflow_start():
+        data = request.get_json()
+        scope, ref, mode, scenario = (data.get(key) for key in ("scope", "ref", "mode", "scenario"))
+        if scope not in ("live", "fixture", "simulation") or not identifier(ref) or mode not in MODES:
+            abort(400, description="Choose a supported alert source, incident, and workflow mode.")
+        if scope == "live" and mode != "monitor":
+            abort(400, description="Recorded lab alerts support Monitor Only.")
+        if mode == "monitor":
+            scenario = None
+        else:
+            scenario = scenario_from(data)
+        run = evaluate_workflow(scope, ref, mode, scenario)
+        save_run(current_app.config["DEFENSE_WORKFLOWS"], run)
+        return jsonify(run=public_run(run)), 201
+
+    @api.post("/defense-workflows/<run_id>/decision")
+    def workflow_decision(run_id: str):
+        data = request.get_json()
+        decision = data.get("decision")
+        if not identifier(run_id) or decision not in ("approve", "reject"):
+            abort(400, description="Choose Approve simulation or Decline.")
+        if decision == "approve" and data.get("confirm") is not True:
+            abort(400, description="Confirm approval for this run.")
+
+        def recheck(run):
+            return evaluate_workflow(run["scope"], run["ref"], "assisted", run["scenario"])
+
+        try:
+            run = decide_run(current_app.config["DEFENSE_WORKFLOWS"], run_id, decision, recheck)
+        except WorkflowConflict as exc:
+            abort(409, description=str(exc))
+        return jsonify(run=public_run(run))
 
     @api.get("/activity")
     def activity():

@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Autonomous Defense Workflow
+
+- **What it does** Connects detector triage, symbolic rule matching, the existing policy checks, digital twin projections, authorization, and simulated recovery. Each run saves a timeline and its outcome to local history.
+- **How to use it** Open **Defense Workflow** in React. Use **Recorded lab alerts** for **Monitor Only** or choose **Saved examples** to practice the complete workflow. Try **DNS spoofing** in **Assisted** mode, pick **High latency**, run it, and click **Approve simulation**. Try **UDP flooding** in **Autonomous** mode with **Healthy connection** to see a low-impact response proceed automatically.
+- **Why use it** Show which evidence supported a decision, when an operator must intervene, and how a simulated rollback restores health. A blocked projection stops the run. A projection requiring review waits for approval. Execution and rollback use in-memory state, and the probes are synthetic.
+
 ## AI Decision Review and Feedback
 
 - **What it does** Lets you assess a recorded triage classification, a policy proposal or a deterministic preview. The panel shows the incident evidence, recorded triage confidence when available and feedback on similar decisions.
