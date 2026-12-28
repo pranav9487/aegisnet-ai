@@ -28,44 +28,20 @@ from src.ui.decision_review_view import decisions_for
 from src.ui.defense_workflow import (
     MODES, WorkflowConflict, decide_run, public_run, recent_runs, save_run, start_run,
 )
-from src.ui.event_normalizer import normalize_alert, read_alert
+from src.ui.event_normalizer import feed_records, normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
+from src.ui.security_analytics import WINDOWS, load_analytics
 from src.workload import ipsec_evidence, tunnel_health
 
-MAX_FEED_BYTES = 512 * 1024
 MAX_ALERTS = 100
 LOCAL_UI_ORIGINS = {
     f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 4173)
 }
 SIMULATIONS = {"ARP_POISON_MITM", "TCP_SESSION_HIJACK"}
-
-
-def feed_records(path: Path):
-    """Yield complete recent records, most recent first, with stable offsets."""
-    with path.open("rb") as stream:
-        stream.seek(0, 2)
-        start = max(0, stream.tell() - MAX_FEED_BYTES)
-        stream.seek(start)
-        if start:
-            stream.readline(MAX_FEED_BYTES)
-        offset = stream.tell()
-        data = stream.read(max(0, MAX_FEED_BYTES - (offset - start)))
-    records = []
-    for line in data.splitlines(keepends=True):
-        if not line.endswith(b"\n"):
-            break
-        try:
-            record = json.loads(line)
-        except (ValueError, UnicodeError):
-            record = None
-        if isinstance(record, dict) and not record.get("replay"):
-            records.append((offset, record))
-        offset += len(line)
-    yield from reversed(records)
 
 
 def feed_alert(offset: int, record: dict):
@@ -245,6 +221,18 @@ def create_workflows() -> Blueprint:
             abort(409, description=str(exc))
         return jsonify(run=public_run(run))
 
+    @api.get("/analytics")
+    def analytics():
+        source = request.args.get("source", "live")
+        hours = request.args.get("hours", "168")
+        if source not in ("live", "replay", "simulated") or hours not in {str(value) for value in WINDOWS}:
+            abort(400, description="Choose a supported analytics source and time window.")
+        config = current_app.config
+        result = load_analytics(source, int(hours), events=config["EVENTS"], detectors=config["DETECTORS"],
+                                ablation=config["ABLATION"], workflows=config["DEFENSE_WORKFLOWS"],
+                                failures=config["FAILURES"], now=time.time())
+        return jsonify(source=source, **result)
+
     @api.get("/topology/live")
     def live_topology():
         graph = NetworkGraph(current_app.config["TOPOLOGY"])
@@ -415,7 +403,9 @@ def create_workflows() -> Blueprint:
 
     @api.post("/ipsec-evidence")
     def evidence():
-        return jsonify(observation_json(ipsec_evidence.collect_evidence()))
+        observation = ipsec_evidence.collect_evidence()
+        ipsec_evidence.record_dashboard_observation(current_app.config["EVENTS"], observation)
+        return jsonify(observation_json(observation))
 
     @api.post("/tunnel")
     def tunnel():

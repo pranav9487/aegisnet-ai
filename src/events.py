@@ -55,6 +55,8 @@ def emit_event(
     event_type: str,
     source: str,
     data: Dict[str, Any],
+    *,
+    target_path: str | os.PathLike[str] | None = None,
 ) -> None:
     """Append a single JSON-line event to the shared events file.
 
@@ -67,6 +69,8 @@ def emit_event(
     data : dict
         Event-specific payload. Caller is responsible for redacting
         sensitive fields (e.g. key_material_hex) before passing.
+    target_path : path, optional
+        Write to one explicit event log for the calling dashboard.
     """
     event = {
         "ts": datetime.now(timezone.utc).isoformat(),
@@ -77,7 +81,8 @@ def emit_event(
     line = json.dumps(event, default=str) + "\n"
 
     written_realpaths: Set[str] = set()
-    for target in _get_target_paths():
+    targets = [os.fspath(target_path)] if target_path is not None else _get_target_paths()
+    for target in targets:
         try:
             target_dir = os.path.dirname(target)
             if target_dir:

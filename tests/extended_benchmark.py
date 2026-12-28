@@ -89,7 +89,8 @@ def run_extended_benchmark(trials: int, seed: int, report_path: Path | None = No
     if report_path is not None:
         report_path.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(mode="w", dir=report_path.parent, delete=False) as output:
-            json.dump({"seed": seed, "classes": results}, output)
+            json.dump({"seed": seed, "classes": results, "benign_controls": trials * len(SCENARIOS),
+                       "false_positives": false_positives}, output)
         os.replace(output.name, report_path)
     if meets_floors and unsafe_decisions == 0 and false_positives == 0:
         print("[ASSERTION OK] All seven offline detector recall floors and response-safety checks passed.")

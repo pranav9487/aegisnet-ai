@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Security Performance Analytics
+
+- **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.
+- **How to use it** Open **Analytics** in React or **Security Performance Analytics** in Streamlit. Choose **Live**, **Replay**, or **Simulated**. Use the 24-hour, 7-day, or 30-day window for Live and Simulated. In either dashboard, run **Check client request** to record a completed Docker HTTP and ESP sample.
+- **Why use it** Compare outcomes with their sample counts. A dash means the required measurement is missing. Sampled HTTP success describes completed probes, and reliable live detection time or IPsec overhead needs additional baseline measurements.
+
 ## Real-Time Network Topology
 
 - **What it does** Shows Docker device state, verified client-to-server IPsec, and security evidence on the same map. The defender is shown as sharing the target server’s network namespace.

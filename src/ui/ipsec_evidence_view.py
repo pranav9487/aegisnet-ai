@@ -1,12 +1,16 @@
 """Dashboard display for a live HTTP check and adjacent IPsec counters."""
 
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-from src.workload.ipsec_evidence import CLIENT_IP, REQUEST_URL, SERVER_IP, EvidenceError, collect_evidence
+from src.workload.ipsec_evidence import (
+    CLIENT_IP, REQUEST_URL, SERVER_IP, EvidenceError, collect_evidence, record_dashboard_observation,
+)
 
 
-def render_ipsec_evidence() -> None:
+def render_ipsec_evidence(events_path: Path) -> None:
     """Run the read-only lab check on demand and keep the last observation visible."""
     st.subheader("IPsec Evidence Panel", anchor="ipsec-evidence-panel")
     st.caption("Live Docker lab · one client GET and before/after ESP counters from target-server.")
@@ -14,7 +18,9 @@ def render_ipsec_evidence() -> None:
         st.session_state.pop("ipsec_observation", None)
         try:
             with st.spinner("Checking the client request and ESP counters…"):
-                st.session_state["ipsec_observation"] = collect_evidence()
+                observation = collect_evidence()
+                record_dashboard_observation(events_path, observation)
+                st.session_state["ipsec_observation"] = observation
         except EvidenceError as exc:
             st.error(str(exc))
             return

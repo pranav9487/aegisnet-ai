@@ -146,6 +146,18 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
 .topology-health.offline { color:#ffc4ca; background:#48303b; }
 .topology-health.unknown,.topology-health.isolated { color:#d3dce8; background:#374456; }
 .topology-links { margin-top:12px; }
+
+.analytics-controls { display:flex; flex-wrap:wrap; align-items:end; gap:16px; margin-bottom:14px; }
+.analytics-controls [role="group"] { display:flex; gap:5px; }
+.analytics-controls [aria-pressed="true"] { color:#b1f2e2; border-color:#72dabf; background:#203a40; }
+.analytics-note + .analytics-note { margin-top:6px }
+.analytics-metrics { grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); margin-block:0 }
+.analytics-trend { display:grid; gap:8px; }
+.analytics-trend-row { display:grid; grid-template-columns:minmax(65px,105px) 1fr; gap:10px; align-items:center; }
+.analytics-trend-row time { font-size:.8rem; color:var(--sub) }
+.analytics-trend-series { display:grid; grid-template-columns:85px 1fr 48px; gap:8px; align-items:center; font-size:.8rem; }
+.analytics-trend-series strong { text-align:right; }
+
 @media(max-width:580px) {
   .topology-map { gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); padding:9px; }
   .topology-device.gateway { grid-column:1 / -1; }

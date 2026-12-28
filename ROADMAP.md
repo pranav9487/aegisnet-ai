@@ -1506,3 +1506,27 @@ $ npm run build
 ✓ 29 modules transformed.
 ✓ built in 1.07s
 ```
+
+## Security Performance Analytics
+
+### Expected Output
+
+Both dashboards offer independent Live, Replay, and Simulated views. Live and Simulated use time filters. Show measured alert activity, linked live policy outcomes, sampled availability, replay recall and false positives, and simulated rollback outcomes with their denominators. Missing evidence must leave the metric unavailable. A completed benign client request from either dashboard should contribute to Live. The receive-only benchmark should report the count of paired benign inputs.
+
+Run `.venv/bin/python -m pytest tests/test_security_analytics.py -q` and `.venv/bin/python -m pytest tests -m 'not integration' -q`. Build the React production dashboard and verify all three views in both browsers.
+
+### Actual Output
+
+React and Streamlit each recorded one Docker HTTP 200 request with rising bidirectional ESP packet and byte counters. Both dashboards displayed 2/2 after reading the shared live log. React showed the hourly series after selecting **Last 24 hours**. The saved replay report showed 140/140 labeled detector trials detected and 0/140 benign controls raising alerts. The SERA-IDS comparison showed 29, 28, and 19 correct guarded responses out of 29 for Rule-only, Vector top-k, and SERA-IDS. Both dashboards showed 1/1 workflow rollbacks passing follow-up in Simulated using an isolated test database. The simulation did not count as a live recovery.
+
+All three verification commands exited with status 0. The offline suite deselected the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_security_analytics.py -q --tb=short --show-capture=no
+6 passed, 1 warning in 2.41s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+234 passed, 1 deselected, 11 warnings in 29.71s
+$ npm run build
+✓ 30 modules transformed.
+✓ built in 982ms
+```

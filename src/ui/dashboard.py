@@ -33,6 +33,7 @@ from src.agents.orchestrator import is_monitor_only_alert
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
 from src.ui.ablation_view import render_ablation
 from src.ui.adaptive_view import render_adaptive
+from src.ui.analytics_view import render_analytics
 from src.ui.correlation_view import render_correlation
 from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
@@ -61,6 +62,7 @@ TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
 ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROOT / "logs" / "sera_ablation.json"))
 REVIEWS_PATH = Path(os.environ.get("AEGIS_REVIEWS_FILE", _REPO_ROOT / "logs" / "decision_reviews.db"))
 FAILURE_HISTORY_PATH = Path(os.environ.get("AEGIS_FAILURE_HISTORY_FILE", _REPO_ROOT / "logs" / "recovery_failures.db"))
+WORKFLOWS_PATH = Path(os.environ.get("AEGIS_DEFENSE_WORKFLOWS_FILE", _REPO_ROOT / "logs" / "defense_workflows.db"))
 ALERT_LOG_PATH = Path("/tmp/sensor_alerts.log")
 EVENTS_LOG_PATH = Path(os.environ.get("AEGIS_EVENTS_FILE", _REPO_ROOT / "logs" / "aegis_events.jsonl"))
 
@@ -381,6 +383,7 @@ with st.sidebar:
     st.markdown("[Failure History](#failure-history)")
     st.markdown("[Tunnel health](#tunnel-health)")
     st.markdown("[IPsec Evidence Panel](#ipsec-evidence-panel)")
+    st.markdown("[Security Performance Analytics](#security-performance-analytics)")
     if not replay_enabled:
         refresh = st.slider("Refresh interval (s)", 1, 10, 2)
         st.caption(f"Event log · {EVENTS_LOG_PATH.name}")
@@ -657,4 +660,6 @@ render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)
 new_recovery_run = render_recovery_demo()
 render_failure_history(FAILURE_HISTORY_PATH, new_recovery_run)
 render_tunnel_health(replay_enabled)
-render_ipsec_evidence()
+render_ipsec_evidence(EVENTS_LOG_PATH)
+render_analytics(events=EVENTS_LOG_PATH, detectors=BENCHMARK_PATH, ablation=ABLATION_REPORT_PATH,
+                 workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS)

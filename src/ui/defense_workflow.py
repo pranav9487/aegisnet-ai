@@ -150,12 +150,12 @@ def save_run(path: Path, run: WorkflowRun) -> None:
         conn.execute("INSERT INTO workflow_runs VALUES (?, ?)", (run["id"], json.dumps(run)))
 
 
-def recent_runs(path: Path) -> list[dict]:
+def recent_runs(path: Path, *, limit: int = 20) -> list[dict]:
     if not path.is_file():
         return []
-    with closing(_connect(path)) as conn:
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
         return [public_run(json.loads(payload))
-                for payload, in conn.execute("SELECT payload FROM workflow_runs ORDER BY rowid DESC LIMIT 20")]
+                for payload, in conn.execute("SELECT payload FROM workflow_runs ORDER BY rowid DESC LIMIT ?", (limit,))]
 
 
 def decide_run(path: Path, run_id: str, decision: str,
