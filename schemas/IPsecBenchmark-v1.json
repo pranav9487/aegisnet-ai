@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "completed_at": { "type": "string", "format": "date-time" },
+    "samples_per_mode": { "type": "integer", "minimum": 20, "maximum": 200, "multipleOf": 2 },
+    "off_ms": { "$ref": "#/$defs/samples" },
+    "on_ms": { "$ref": "#/$defs/samples" },
+    "esp": {
+      "type": "object",
+      "properties": {
+        "client_to_server": { "$ref": "#/$defs/counters" },
+        "server_to_client": { "$ref": "#/$defs/counters" }
+      },
+      "required": ["client_to_server", "server_to_client"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema_version", "completed_at", "samples_per_mode", "off_ms", "on_ms", "esp"],
+  "additionalProperties": false,
+  "$defs": {
+    "samples": {
+      "type": "array",
+      "minItems": 20,
+      "maxItems": 200,
+      "items": { "type": ["number", "null"], "minimum": 0 }
+    },
+    "counters": {
+      "type": "object",
+      "properties": {
+        "packets": { "type": "integer", "minimum": 1 },
+        "bytes": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["packets", "bytes"],
+      "additionalProperties": false
+    }
+  }
+}

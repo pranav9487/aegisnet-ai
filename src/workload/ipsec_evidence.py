@@ -64,13 +64,13 @@ class Observation:
     after: dict[Association, Counters]
 
 
-def parse_esp_counters(output: str) -> dict[Association, Counters]:
+def parse_esp_counters(output: str, *, endpoints: tuple[str, str] = (CLIENT_IP, SERVER_IP)) -> dict[Association, Counters]:
     """Allowlist lab endpoint identities and numeric counters from Linux XFRM output."""
     counters = {}
     for block in re.split(r"(?=^src )", output, flags=re.MULTILINE):
         header = block.partition("\n")[0]
         addresses = _ENDPOINTS.fullmatch(header)
-        if not addresses or set(addresses.groups()) != {CLIENT_IP, SERVER_IP}:
+        if not addresses or set(addresses.groups()) != set(endpoints):
             continue
         proto = _ESP.search(block)
         if not proto:

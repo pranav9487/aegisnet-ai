@@ -16,6 +16,8 @@ from src.ui.defense_workflow import recent_runs
 from src.ui.event_normalizer import METRICS, feed_records, read_alert
 from src.ui.incident_evidence import identifier
 
+from src.workload.ipsec_benchmark import REPORT_PATH as IPSEC_REPORT_PATH, summarize, validate_report
+
 WINDOWS = (24, 168, 720)
 WORKFLOW_LIMIT = 500
 _TEST_PREFIXES = ("REPLAY-", "DEMO-", "TEST-", "SIM-")
@@ -98,7 +100,7 @@ def live_analytics(path: Path, now: float, hours: int) -> dict:
     requests = []
     seen_times = []
     notices = ["Live data covers complete events found in the newest 512 KiB within the selected window.",
-               "Sampled HTTP success reflects user-requested checks. Live MTTD and IPsec overhead require measured onset and paired baseline data."]
+               "Sampled HTTP success reflects user-requested checks. Live MTTD requires measured onset. The IPsec benchmark view shows the separate lab comparison."]
     width = 3600 if hours == 24 else 86400
     trend = defaultdict(lambda: {"Alerts": 0, "HTTP checks": 0})
     try:
@@ -276,12 +278,45 @@ def simulated_analytics(workflows: Path, failures: Path, now: float, hours: int)
     }
 
 
+def ipsec_analytics(path: Path) -> dict:
+    notices = [
+        "Measured in a disposable Docker lab using the same client, server, and HTTP request in both modes.",
+        "Success means HTTP 200 with a complete response. Median and nearest-rank p95 use successful requests only. Warm-ups are excluded.",
+    ]
+    snapshot = {"metrics": [], "tables": [], "trend": [], "notices": notices}
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        validate_report(report)
+    except FileNotFoundError:
+        notices.append("No benchmark report yet. Run python -m src.workload.ipsec_benchmark from the repository root.")
+        return snapshot
+    labels = ("IPsec off", "IPsec on")
+    results = [summarize(report[key]) for key in ("off_ms", "on_ms")]
+    rows = [[label, attempts, successes, round(rate, 3),
+             round(p50, 3) if p50 is not None else None, round(p95, 3) if p95 is not None else None]
+            for label, (attempts, successes, rate, p50, p95) in zip(labels, results)]
+    snapshot["tables"] = [
+        Table(title="IPsec latency and success", columns=["Mode", "Samples", "HTTP 200", "Success (%)", "Median (ms)", "p95 (ms)"], rows=rows),
+        Table(title="ESP evidence during measured requests", columns=["Direction", "Packets added", "Bytes added"],
+              rows=[[label, report["esp"][key]["packets"], report["esp"][key]["bytes"]]
+                    for label, key in (("Client to server", "client_to_server"), ("Server to client", "server_to_client"))]),
+    ]
+    for label, column in (("Median latency change", 3), ("p95 latency change", 4)):
+        plain, protected = (result[column] for result in results)
+        if plain is not None and protected is not None:
+            snapshot["metrics"].append(metric(label, round(protected - plain, 3), "IPsec on minus IPsec off", "ms"))
+    snapshot["latest_at"] = report["completed_at"]
+    return snapshot
+
+
 def load_analytics(source: str, hours: int, *, events: Path, detectors: Path, ablation: Path,
-                   workflows: Path, failures: Path, now: float) -> dict:
+                   workflows: Path, failures: Path, now: float, ipsec: Path = IPSEC_REPORT_PATH) -> dict:
     if source == "live" and hours in WINDOWS:
         return live_analytics(events, now, hours)
     if source == "replay":
         return replay_analytics(detectors, ablation)
     if source == "simulated" and hours in WINDOWS:
         return simulated_analytics(workflows, failures, now, hours)
-    raise ValueError("Choose Live, Replay, or Simulated and a supported time window.")
+    if source == "ipsec":
+        return ipsec_analytics(ipsec)
+    raise ValueError("Choose a supported analytics source and time window.")

@@ -30,11 +30,17 @@ The real embedding retrieval test is available separately with `python -m pytest
 - **How to use it** Open **Evaluation Center** in React or **Automated Evaluation Center** in Streamlit. Click **Run offline evaluation**. Use **Evaluation history** to open an earlier run and compare it with its predecessor.
 - **Why use it** Catch regressions before a release or viva. The reports show that a healthy probe keeps the simulated policy, while high latency and packet loss trigger rollback and a follow-up probe. Policy checks use deterministic previews and dry-run validation. All results are offline evidence.
 
+## IPsec Performance Benchmark
+
+- **What it shows** Sample counts, HTTP 200 success rates, median latency, and p95 latency for the same benign HTTP request with IPsec off and on. The ESP table shows packet and byte increases in both directions during the protected samples.
+- **How to use it** Start Docker Desktop. From the repository root, run `.venv/bin/python -m src.workload.ipsec_benchmark --samples 40`. Open **Analytics** in React or **Security Performance Analytics** in Streamlit, then choose **IPsec benchmark**. Rerun the command to refresh the result.
+- **Why use it** Measure the latency difference under repeatable lab conditions. The runner uses a temporary Docker network and the same two containers throughout. It warms up each of four measurement blocks (off, on, on, off). Warm-ups are excluded. Median and nearest-rank p95 use successful requests only. The results describe this Docker lab and workload.
+
 ## Security Performance Analytics
 
 - **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.
 - **How to use it** Open **Analytics** in React or **Security Performance Analytics** in Streamlit. Choose **Live**, **Replay**, or **Simulated**. Use the 24-hour, 7-day, or 30-day window for Live and Simulated. In either dashboard, run **Check client request** to record a completed Docker HTTP and ESP sample.
-- **Why use it** Compare outcomes with their sample counts. A dash means the required measurement is missing. Sampled HTTP success describes completed probes, and reliable live detection time or IPsec overhead needs additional baseline measurements.
+- **Why use it** Compare outcomes with their sample counts. A dash means the required measurement is missing. Sampled HTTP success describes completed probes. Use the IPsec benchmark for a controlled latency comparison. Measuring live detection time requires a known incident onset.
 
 ## Real-Time Network Topology
 

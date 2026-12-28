@@ -62,6 +62,7 @@ st.set_page_config(
 # Constants / paths
 # ---------------------------------------------------------------------------
 TOPOLOGY_PATH = _REPO_ROOT / "data" / "topology_graph.json"
+IPSEC_BENCHMARK_PATH = Path(os.environ.get("AEGIS_IPSEC_BENCHMARK_FILE", _REPO_ROOT / "logs/ipsec-benchmark.json"))
 ABLATION_REPORT_PATH = Path(os.environ.get("AEGIS_SERA_ABLATION_FILE", _REPO_ROOT / "logs" / "sera_ablation.json"))
 REVIEWS_PATH = Path(os.environ.get("AEGIS_REVIEWS_FILE", _REPO_ROOT / "logs" / "decision_reviews.db"))
 FAILURE_HISTORY_PATH = Path(os.environ.get("AEGIS_FAILURE_HISTORY_FILE", _REPO_ROOT / "logs" / "recovery_failures.db"))
@@ -669,5 +670,5 @@ render_failure_history(FAILURE_HISTORY_PATH, new_recovery_run)
 render_tunnel_health(replay_enabled)
 render_ipsec_evidence(EVENTS_LOG_PATH)
 render_analytics(events=EVENTS_LOG_PATH, detectors=BENCHMARK_PATH, ablation=ABLATION_REPORT_PATH,
-                 workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS)
+                 workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS, ipsec=IPSEC_BENCHMARK_PATH)
 render_evaluation(EVALUATIONS_PATH, _REPO_ROOT / "data" / "raw_rules", CLASS_LABELS)

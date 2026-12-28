@@ -6,22 +6,23 @@ import time
 import pandas as pd
 import streamlit as st
 
-from src.ui.security_analytics import load_analytics
+from src.ui.security_analytics import IPSEC_REPORT_PATH, load_analytics
 
 _WINDOW_LABELS = {24: "Last 24 hours", 168: "Last 7 days", 720: "Last 30 days"}
 
 
 def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows: Path,
-                     failures: Path, class_labels: dict[str, str]) -> None:
+                     failures: Path, class_labels: dict[str, str], ipsec: Path = IPSEC_REPORT_PATH) -> None:
     st.subheader("Security Performance Analytics", anchor="security-performance-analytics")
-    source = st.radio("Analytics source", ["Live", "Replay", "Simulated"], horizontal=True).lower()
+    selected = st.radio("Analytics source", ["Live", "Replay", "Simulated", "IPsec benchmark"], horizontal=True)
+    source = "ipsec" if selected == "IPsec benchmark" else selected.lower()
     hours = 168
-    if source != "replay":
+    if source in ("live", "simulated"):
         hours = st.selectbox("Analytics window", list(_WINDOW_LABELS), index=1, format_func=_WINDOW_LABELS.__getitem__)
     st.button("Refresh analytics")
     try:
         snapshot = load_analytics(source, hours, events=events, detectors=detectors, ablation=ablation,
-                                  workflows=workflows, failures=failures, now=time.time())
+                                  workflows=workflows, failures=failures, now=time.time(), ipsec=ipsec)
     except (OSError, ValueError, sqlite3.Error):
         st.error("Analytics could not read its local data.")
         return
@@ -29,13 +30,15 @@ def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows
     for note in snapshot["notices"]:
         st.caption(note)
     if snapshot.get("latest_at"):
-        st.caption(f"Latest contributing event · {snapshot['latest_at']}")
+        caption = "Benchmark completed" if source == "ipsec" else "Latest contributing event"
+        st.caption(f"{caption} · {snapshot['latest_at']}")
     metrics = snapshot["metrics"]
+    precision = 3 if source == "ipsec" else 2
     for start in range(0, len(metrics), 3):
         batch = metrics[start:start + 3]
         for column, item in zip(st.columns(3), batch):
             value = item["value"]
-            text = "—" if value is None else f"{value:,.2f}".rstrip("0").rstrip(".")
+            text = "—" if value is None else f"{value:,.{precision}f}".rstrip("0").rstrip(".")
             if value is not None and item["unit"]:
                 text += "%" if item["unit"] == "%" else f" {item['unit']}"
             column.metric(item["label"], text)

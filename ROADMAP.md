@@ -1600,3 +1600,29 @@ $ npm run build
 ✓ 31 modules transformed.
 ✓ built in 825ms
 ```
+
+## IPsec performance benchmark
+
+### Expected Output
+
+A disposable Docker lab measures the same benign HTTP request with IPsec off and on. Each mode reports attempts, HTTP 200 success rate, median, and nearest-rank p95. The protected samples increase ESP packet and byte counts in both directions. React and Streamlit display the saved result under **IPsec benchmark** in analytics.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m src.workload.ipsec_benchmark --samples 40
+IPsec off: 40/40 HTTP 200 (100.0%), median 0.655 ms, p95 0.828 ms
+IPsec on: 40/40 HTTP 200 (100.0%), median 0.720 ms, p95 0.882 ms
+Measured ESP client_to_server: +213 packets, +11136 bytes
+Measured ESP server_to_client: +211 packets, +13752 bytes
+Report saved to /home/pranav/aegisnet-ai/logs/ipsec-benchmark.json
+$ .venv/bin/python -m pytest tests/test_ipsec_benchmark.py -q --tb=short
+5 passed, 1 warning in 1.48s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short
+248 passed, 2 deselected, 11 warnings in 20.19s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 1.50s
+```
+
+Both dashboard views showed the saved run in the browser. The benchmark removed its Compose containers after completion.
