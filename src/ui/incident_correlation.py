@@ -44,7 +44,7 @@ class Incident:
         return self.stages[-1].timestamp - self.stages[0].timestamp
 
 
-def _source(alert: dict, topology: NetworkGraph) -> tuple[str, str] | None:
+def observed_source(alert: dict, topology: NetworkGraph) -> tuple[str, str] | None:
     """Match hardware first. A claimed IP, lease, DNS answer or flood count is not a source."""
     if alert["attack_class"] in _AGGREGATES:
         return None
@@ -90,7 +90,7 @@ def correlate(alerts: list[dict], topology: NetworkGraph, *, replay_enabled: boo
         if fixture and not replay_enabled:
             continue
         origin = "Fixture" if fixture else "Docker simulation" if replay_enabled else "Live"
-        match = _source(alert, topology)
+        match = observed_source(alert, topology)
         if not match:
             continue
         ip, evidence = match

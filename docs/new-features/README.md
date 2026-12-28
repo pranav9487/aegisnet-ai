@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Real-Time Network Topology
+
+- **What it does** Shows Docker device state, verified client-to-server IPsec, and security evidence on the same map. The defender is shown as sharing the target server’s network namespace.
+- **How to use it** Open **Topology** in React and choose **Live lab**. The view refreshes about every 10 seconds while open. Select a node to see its health, alert evidence, isolation scope, and configured links. **Sample data** shows an illustrative suspicious and isolated node without using Docker.
+- **Why use it** Compare protected service availability with observed security activity. **Suspicious** comes from a recent alert attributed to an inventory device. **Isolated** indicates a matching MAC drop rule at server input. It does not indicate that Docker disconnected the device.
+
 ## Autonomous Defense Workflow
 
 - **What it does** Connects detector triage, symbolic rule matching, the existing policy checks, digital twin projections, authorization, and simulated recovery. Each run saves a timeline and its outcome to local history.

@@ -30,6 +30,7 @@ from src.ui.defense_workflow import (
 )
 from src.ui.event_normalizer import normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
+from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
@@ -175,6 +176,7 @@ def create_workflows() -> Blueprint:
     api = Blueprint("workflows", __name__, url_prefix="/api")
     monitors: OrderedDict[str, tuple[float, tunnel_health.Monitor]] = OrderedDict()
     monitor_lock = Lock()
+    topology_cache = DockerTopologyCache()
 
     @api.before_request
     def guard_json_actions():
@@ -242,6 +244,20 @@ def create_workflows() -> Blueprint:
         except WorkflowConflict as exc:
             abort(409, description=str(exc))
         return jsonify(run=public_run(run))
+
+    @api.get("/topology/live")
+    def live_topology():
+        graph = NetworkGraph(current_app.config["TOPOLOGY"])
+        path = current_app.config["EVENTS"]
+        try:
+            alerts = [pair for offset, record in feed_records(path) if (pair := feed_alert(offset, record))]
+            feed_state = "Ready"
+        except FileNotFoundError:
+            alerts, feed_state = [], "Waiting for events"
+        except OSError:
+            alerts, feed_state = [], "Unavailable"
+        return jsonify(**topology_snapshot(graph, alerts, topology_cache.read(), time.time()),
+                       feed_state=feed_state)
 
     @api.get("/activity")
     def activity():

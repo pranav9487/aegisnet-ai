@@ -1482,3 +1482,27 @@ $ npm run build
 ✓ 28 modules transformed.
 ✓ built in 954ms
 ```
+
+## Real-Time Network Topology
+
+### Expected Output
+
+React shows the Docker service and bridge states with an interactive map of the configured inventory. The client/server link shows **Protected** only after HTTP 200 and bidirectional ESP packet and byte growth. Attribute fresh sensor alerts without labeling spoofed victims or replay evidence as live threats. Show installed server input isolation separately from suspicious activity and report when reads are unavailable. Confirm Streamlit still opens and can verify its Docker workload.
+
+Run `.venv/bin/python -m pytest tests/test_live_topology.py -q`, `.venv/bin/python -m pytest tests -m 'not integration' -q`, and `npm run build` from `frontend` for the build.
+
+### Actual Output
+
+The live React browser showed four running containers, the Docker bridge present, and the defender sharing the target server namespace. It reported **Protected** with **HTTP 200 · 1.48 ms** and increasing packet and byte counters both ways. The timestamp updated automatically from 05:57:33 to 05:57:45 UTC without losing the device selection. The sample browser view showed both **Suspicious** and **Isolated** and explained the scope. The running lab had no matching live MAC drop rule. IPv4 rule recognition was verified against an actual rule listing from a disposable Docker container with networking disabled. The disposable container did not support adding the Ethernet rule, so the Ethernet rule parser was verified with test data. Streamlit loaded its topology page and returned **HTTP 200 · 1.76 ms** with increasing ESP counters both ways from the main dashboard.
+
+All three commands exited with status 0. The offline run excluded the standalone live TCP attack test.
+
+```text
+$ .venv/bin/python -m pytest tests/test_live_topology.py -q --tb=short --show-capture=no
+6 passed, 1 warning in 1.04s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short --show-capture=no
+228 passed, 1 deselected, 10 warnings in 27.36s
+$ npm run build
+✓ 29 modules transformed.
+✓ built in 1.07s
+```

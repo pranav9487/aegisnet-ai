@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { detectorLabel, labels, samples, sampleTopology, sampleResults, scenarios } from "./model.js";
+import { LiveTopology } from "./topology.jsx";
 
 import { AblationDetails, ActivityLog, Adaptive, Correlation, DefenseWorkflow, Investigation, Recovery, Reviews, Tunnel } from "./workflows.jsx";
 
@@ -63,22 +64,6 @@ function Activity({alerts}) {
   </div>)}</div>;
 }
 
-function Topology({data}) {
-  const names = Object.fromEntries(data.nodes.map(node => [node.id, node.hostname]));
-  return <div className="stack">
-    <Card title="Lab nodes" subtitle="Configured inventory and policy protections">
-      <div className="node-grid">{data.nodes.map(node => <article className="node" key={node.id}>
-        <span className="node-role">{node.role}</span><h3>{node.hostname}</h3><p>{node.id}</p>
-        <Tag value={node.can_block_ip === false ? "Protected" : "Eligible for policy checks"} />
-      </article>)}</div>
-    </Card>
-    <Card title="Configured links"><div className="link-list">{data.edges.map((edge, index) => <div key={index}>
-      <span>{names[edge.src] ?? edge.src}</span><span aria-hidden="true">→</span>
-      <span>{names[edge.dst] ?? edge.dst}</span><small>{edge.label}</small>
-    </div>)}</div></Card>
-  </div>;
-}
-
 function Benchmarks({results}) {
   return <div className="stack">
     <Card title="Detector recall" subtitle="Offline trials on saved detector inputs and benign controls">
@@ -116,7 +101,7 @@ export function Dashboard({
   const subtitle = {
     Overview: "Review recent detector observations and open the evidence behind each alert.",
     Incidents: "Filter recent observations by detector and severity.",
-    Topology: "Review the lab inventory and configured connections.",
+    Topology: "Watch lab devices, verified IPsec, and recent security evidence.",
     Benchmarks: "Compare offline detector recall and response accuracy.",
      "Saved Replay": "Inspect detector observations and their dry-run responses.",
     Adaptive: "Compare live or example traffic with learned limits.",
@@ -203,7 +188,7 @@ export function Dashboard({
         </div>
           <Investigation scope={mode === "live" && selected ? "live" : null} incidentRef={selected?.id} topology={topology} />
         </div>}
-        {page === "Topology" && <Topology data={topology} />}
+        {page === "Topology" && <LiveTopology inventory={topology} alerts={alerts} mode={mode} openIncident={openIncident} />}
         {page === "Benchmarks" && <div className="stack"><Benchmarks results={results} />{mode === "live" && <AblationDetails />}</div>}
         {page === "Adaptive" && <Adaptive mode={mode} />}
         {page === "Correlation" && <Correlation mode={mode} openIncident={openIncident} />}

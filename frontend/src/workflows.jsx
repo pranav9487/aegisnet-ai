@@ -9,7 +9,7 @@ function timestamp(value) {
 }
 const query = (route, values) => route + "?" + new URLSearchParams(values);
 
-function useResource(route, poll = 0) {
+export function useResource(route, poll = 0) {
   const [revision, refresh] = useState(0);
   const [snapshot, setSnapshot] = useState({});
   useEffect(() => {
