@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "completed_at",
+    "seed",
+    "replay",
+    "docker"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "replay": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "$ref": "#/$defs/detector"
+      }
+    },
+    "docker": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/dockerTrial"
+      }
+    }
+  },
+  "$defs": {
+    "ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attack_class",
+        "trials",
+        "benign_alerted",
+        "detection_ms",
+        "decision_ms"
+      ],
+      "properties": {
+        "attack_class": {
+          "type": "string"
+        },
+        "trials": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "benign_alerted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detection_ms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ms"
+          },
+          "maxItems": 200
+        },
+        "decision_ms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ms"
+          },
+          "maxItems": 200
+        }
+      }
+    },
+    "dockerTrial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pause_ms",
+        "health_probe_ms",
+        "rollback_ms",
+        "recovery_ms",
+        "follow_up"
+      ],
+      "properties": {
+        "pause_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "health_probe_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "rollback_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "recovery_ms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ms"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "follow_up": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

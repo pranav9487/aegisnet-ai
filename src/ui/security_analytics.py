@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 from typing import TypedDict
 
 from jsonschema import ValidationError
@@ -16,6 +16,9 @@ from src.ui.defense_workflow import recent_runs
 from src.ui.event_normalizer import METRICS, feed_records, read_alert
 from src.ui.incident_evidence import identifier
 
+from src.workload.defense_response_benchmark import (
+    REPORT_PATH as RESPONSE_REPORT_PATH, validate_report as validate_response_report,
+)
 from src.workload.ipsec_benchmark import REPORT_PATH as IPSEC_REPORT_PATH, summarize, validate_report
 
 WINDOWS = (24, 168, 720)
@@ -309,8 +312,64 @@ def ipsec_analytics(path: Path) -> dict:
     return snapshot
 
 
+def _timing_stats(values: list[float]) -> list[float | None]:
+    if not values:
+        return [None, None, None]
+    p95 = sorted(values)[math.ceil(0.95 * len(values)) - 1]
+    return [round(value, 3) for value in (mean(values), median(values), p95)]
+
+
+def response_analytics(path: Path) -> dict:
+    notices = [
+        "Replay times seven detectors and validated deterministic decisions using offline observations.",
+        "Docker measures an HTTP-only health check and unpause in a disposable lab. Recovery starts at the failed HTTP check and ends at the first confirmed HTTP 200.",
+        "Sampled HTTP success includes the deliberate outage probes. Unconfirmed recoveries count against recovery success and have no recovery duration.",
+    ]
+    snapshot = {"metrics": [], "tables": [], "trend": [], "notices": notices}
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        validate_response_report(report)
+    except FileNotFoundError:
+        notices.append("No benchmark report yet. Run python -m src.workload.defense_response_benchmark from the repository root.")
+        return snapshot
+    replay = report["replay"]
+    docker = report["docker"]
+    recovered = [trial["recovery_ms"] for trial in docker if trial["recovery_ms"] is not None]
+    # Each trial has a verified baseline and deliberate failed probe before the recorded follow-ups.
+    checks = 2 * len(docker) + sum(len(trial["follow_up"]) for trial in docker)
+    successes = len(docker) + sum(sum(trial["follow_up"]) for trial in docker)
+    snapshot["metrics"] = [
+        ratio("Replay false positives", sum(row["benign_alerted"] for row in replay),
+              sum(row["trials"] for row in replay), "benign controls alerted"),
+        ratio("Docker recovery success", len(recovered), len(docker), "trials recovered"),
+        ratio("Docker sampled HTTP success", successes, checks, "requests returned HTTP 200"),
+    ]
+    replay_rows = []
+    for row in replay:
+        for stage, key in (("Detection", "detection_ms"), ("Decision", "decision_ms")):
+            values = row[key]
+            replay_rows.append([row["attack_class"], stage, row["trials"], len(values), *_timing_stats(values)])
+    stages = [
+        ("Docker pause", [trial["pause_ms"] for trial in docker]),
+        ("Failed HTTP health check", [trial["health_probe_ms"] for trial in docker]),
+        ("Rollback (Docker unpause)", [trial["rollback_ms"] for trial in docker]),
+        ("HTTP recovery (failed check to HTTP 200)", recovered),
+    ]
+    snapshot["tables"] = [
+        Table(title="Offline replay timing by detector",
+              columns=["Class", "Stage", "Trials", "Timed samples", "Mean (ms)", "Median (ms)", "p95 (ms)"],
+              rows=replay_rows),
+        Table(title="Measured Docker response timing",
+              columns=["Stage", "Trials", "Timed samples", "Mean (ms)", "Median (ms)", "p95 (ms)"],
+              rows=[[label, len(docker), len(values), *_timing_stats(values)] for label, values in stages]),
+    ]
+    snapshot["latest_at"] = report["completed_at"]
+    return snapshot
+
+
 def load_analytics(source: str, hours: int, *, events: Path, detectors: Path, ablation: Path,
-                   workflows: Path, failures: Path, now: float, ipsec: Path = IPSEC_REPORT_PATH) -> dict:
+                   workflows: Path, failures: Path, now: float, ipsec: Path = IPSEC_REPORT_PATH,
+                   response: Path = RESPONSE_REPORT_PATH) -> dict:
     if source == "live" and hours in WINDOWS:
         return live_analytics(events, now, hours)
     if source == "replay":
@@ -319,4 +378,6 @@ def load_analytics(source: str, hours: int, *, events: Path, detectors: Path, ab
         return simulated_analytics(workflows, failures, now, hours)
     if source == "ipsec":
         return ipsec_analytics(ipsec)
+    if source == "response":
+        return response_analytics(response)
     raise ValueError("Choose a supported analytics source and time window.")
