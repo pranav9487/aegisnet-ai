@@ -104,6 +104,7 @@ def incident_event(record: dict) -> dict | None:
         review = {
             "provider": provider if provider in {"groq", "gemini", "deterministic_fallback"} else None,
             "classification": classification,
+            "classification_source": "deterministic" if data.get("classification_source") == "deterministic" else None,
             "confidence": float(confidence) if type(confidence) in (float, int) and 0 <= confidence <= 1 else None,
         }
         if isinstance(data.get("experience_rule_ids"), list):
