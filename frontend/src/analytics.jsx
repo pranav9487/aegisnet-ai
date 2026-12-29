@@ -2,7 +2,8 @@ import React, {useState} from "react";
 import {labels} from "./model.js";
 import {useResource} from "./workflows.jsx";
 
-const sources = [["live", "Live"], ["replay", "Replay"], ["simulated", "Simulated"], ["ipsec", "IPsec benchmark"]];
+const sources = [["live", "Live"], ["replay", "Replay"], ["simulated", "Simulated"], ["ipsec", "IPsec benchmark"],
+  ["response", "Defense response benchmark"]];
 const windows = [[24, "Last 24 hours"], [168, "Last 7 days"], [720, "Last 30 days"]];
 const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3});
 
@@ -65,7 +66,7 @@ export function SecurityAnalytics() {
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
       {!data && !error && <p className="empty" role="status">Loading analytics…</p>}
-      {data?.latest_at && <p className="empty">{source === "ipsec" ? "Benchmark completed" : "Latest contributing event"} · {new Date(data.latest_at).toISOString()}</p>}
+      {data?.latest_at && <p className="empty">{["ipsec", "response"].includes(source) ? "Benchmark completed" : "Latest contributing event"} · {new Date(data.latest_at).toISOString()}</p>}
       {data?.notices.map(note => <p className="empty analytics-note" key={note}>{note}</p>)}
     </section>
     {data?.metrics.length > 0 && <div className="metrics workflow-metrics analytics-metrics">

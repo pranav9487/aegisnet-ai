@@ -1626,3 +1626,31 @@ $ npm run build
 ```
 
 Both dashboard views showed the saved run in the browser. The benchmark removed its Compose containers after completion.
+
+## Defense response time benchmark
+
+### Expected Output
+
+The runner reports detection and decision timings across seven receive-only detector classes with paired benign controls. Five controlled Docker trials observe an HTTP failure, resume the disposable server through verifier rollback, and measure the time to confirm HTTP 200. The benchmark cleans up its Docker containers and network. Both dashboards show sample counts, mean, median, and p95 for the saved report.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m src.workload.defense_response_benchmark --trials 20 --docker-trials 5
+Offline replay: 140/140 detections, 140 decisions, 0/140 benign controls alerted
+Docker trial 1: failed HTTP probe 3142.992 ms, rollback 119.266 ms, HTTP recovery 280.473 ms
+Docker trial 2: failed HTTP probe 3150.929 ms, rollback 99.963 ms, HTTP recovery 234.434 ms
+Docker trial 3: failed HTTP probe 3144.940 ms, rollback 119.684 ms, HTTP recovery 285.896 ms
+Docker trial 4: failed HTTP probe 3159.584 ms, rollback 117.225 ms, HTTP recovery 280.495 ms
+Docker trial 5: failed HTTP probe 3192.770 ms, rollback 125.320 ms, HTTP recovery 293.976 ms
+Report saved to /home/pranav/aegisnet-ai/logs/defense-response-benchmark.json
+$ .venv/bin/python -m pytest tests/test_defense_response_benchmark.py tests/test_ipsec_benchmark.py -q --tb=short
+10 passed, 1 warning in 2.64s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short
+253 passed, 2 deselected, 11 warnings in 16.79s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 1.11s
+```
+
+The commands exited successfully. Both dashboards displayed the measured report in the browser with 5/5 confirmed recoveries and 0/140 benign controls alerted. Median HTTP recovery after the failed check was 280.495 ms, with p95 of 293.976 ms. Docker had no remaining containers or networks for the benchmark project.

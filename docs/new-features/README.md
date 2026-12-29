@@ -36,6 +36,12 @@ The real embedding retrieval test is available separately with `python -m pytest
 - **How to use it** Start Docker Desktop. From the repository root, run `.venv/bin/python -m src.workload.ipsec_benchmark --samples 40`. Open **Analytics** in React or **Security Performance Analytics** in Streamlit, then choose **IPsec benchmark**. Rerun the command to refresh the result.
 - **Why use it** Measure the latency difference under repeatable lab conditions. The runner uses a temporary Docker network and the same two containers throughout. It warms up each of four measurement blocks (off, on, on, off). Warm-ups are excluded. Median and nearest-rank p95 use successful requests only. The results describe this Docker lab and workload.
 
+## Defense Response Time Benchmark
+
+- **What it shows** Mean, median, p95, and sample counts for detection and deterministic response decisions across seven offline detector classes. A separate table shows the real HTTP probe, rollback, and recovery timings from a controlled Docker fault.
+- **How to use it** Start Docker Desktop. From the repository root, run `.venv/bin/python -m src.workload.defense_response_benchmark --trials 20 --docker-trials 5`. Open **Analytics** in React or **Security Performance Analytics** in Streamlit and choose **Defense response benchmark**.
+- **Why use it** Compare detector processing time and false positives on paired benign controls, then measure how long it takes to confirm HTTP recovery after a failed probe. Docker rolls back a temporary pause by unpausing the disposable server. Recovery time starts at the failed check. The pause is an administrative test fault and the HTTP success rate includes the deliberately failed requests. Policy previews run in dry run.
+
 ## Security Performance Analytics
 
 - **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.
