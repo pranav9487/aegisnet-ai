@@ -6,17 +6,19 @@ import time
 import pandas as pd
 import streamlit as st
 
-from src.ui.security_analytics import IPSEC_REPORT_PATH, RESPONSE_REPORT_PATH, load_analytics
+from src.ui.security_analytics import IPSEC_REPORT_PATH, RESPONSE_REPORT_PATH, TUNNEL_RECOVERY_REPORT_PATH, load_analytics
 
 _WINDOW_LABELS = {24: "Last 24 hours", 168: "Last 7 days", 720: "Last 30 days"}
 
 
 def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows: Path,
                      failures: Path, class_labels: dict[str, str], ipsec: Path = IPSEC_REPORT_PATH,
-                     response: Path = RESPONSE_REPORT_PATH) -> None:
+                     response: Path = RESPONSE_REPORT_PATH,
+                     tunnel_recovery: Path = TUNNEL_RECOVERY_REPORT_PATH) -> None:
     st.subheader("Security Performance Analytics", anchor="security-performance-analytics")
     sources = {"Live": "live", "Replay": "replay", "Simulated": "simulated",
-               "IPsec benchmark": "ipsec", "Defense response benchmark": "response"}
+               "IPsec benchmark": "ipsec", "Defense response benchmark": "response",
+               "Tunnel recovery benchmark": "tunnel-recovery"}
     selected = st.radio("Analytics source", list(sources), horizontal=True)
     source = sources[selected]
     hours = 168
@@ -25,7 +27,8 @@ def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows
     st.button("Refresh analytics")
     try:
         snapshot = load_analytics(source, hours, events=events, detectors=detectors, ablation=ablation,
-                                  workflows=workflows, failures=failures, now=time.time(), ipsec=ipsec, response=response)
+                                  workflows=workflows, failures=failures, now=time.time(), ipsec=ipsec,
+                                  response=response, tunnel_recovery=tunnel_recovery)
     except (OSError, ValueError, sqlite3.Error):
         st.error("Analytics could not read its local data.")
         return
@@ -33,7 +36,7 @@ def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows
     for note in snapshot["notices"]:
         st.caption(note)
     if snapshot.get("latest_at"):
-        caption = "Benchmark completed" if source in ("ipsec", "response") else "Latest contributing event"
+        caption = "Benchmark completed" if source in ("ipsec", "response", "tunnel-recovery") else "Latest contributing event"
         st.caption(f"{caption} · {snapshot['latest_at']}")
     metrics = snapshot["metrics"]
     precision = 3 if source == "ipsec" else 2

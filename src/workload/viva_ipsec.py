@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from ipaddress import ip_address, ip_network
 
 from src.workload import ipsec_evidence as evidence
@@ -140,16 +141,18 @@ def _apply_batches(commands: dict[str, list[str]], *, force: bool = False) -> No
             job.result()
 
 
-def _remove_entries(snapshot: dict[str, PeerEntries]) -> None:
+def _remove_entries(snapshot: dict[str, PeerEntries], *, flows: tuple[Flow, ...] = FLOWS,
+                    apply_batches: Callable[[dict[str, list[str]]], None] | None = None) -> None:
+    apply = apply_batches or partial(_apply_batches, force=True)
     # Remove selectors before deleting their associations so HTTP can recover promptly.
-    _apply_batches({
-        peer: [f"xfrm policy delete {flow.policy(peer)}" for flow in FLOWS if flow in entries.policies]
+    apply({
+        peer: [f"xfrm policy delete {flow.policy(peer)}" for flow in flows if flow in entries.policies]
         for peer, entries in snapshot.items()
-    }, force=True)
-    _apply_batches({
-        peer: [f"xfrm state delete {flow.endpoints()} {flow.esp()}" for flow in FLOWS if flow in entries.states]
+    })
+    apply({
+        peer: [f"xfrm state delete {flow.endpoints()} {flow.esp()}" for flow in flows if flow in entries.states]
         for peer, entries in snapshot.items()
-    }, force=True)
+    })
 
 
 def _install() -> None:

@@ -1654,3 +1654,31 @@ $ npm run build
 ```
 
 The commands exited successfully. Both dashboards displayed the measured report in the browser with 5/5 confirmed recoveries and 0/140 benign controls alerted. Median HTTP recovery after the failed check was 280.495 ms, with p95 of 293.976 ms. Docker had no remaining containers or networks for the benchmark project.
+
+## Tunnel recovery benchmark
+
+### Expected Output
+
+Five controlled Docker restarts of the disposable server peer produce restart, downtime, and recovery samples. Every verified recovery requires HTTP 200 and ESP packet and byte increases in both directions. An unsampled outage has no measured downtime. React and Streamlit show the saved summary and per-trial evidence. The disposable containers and network are removed.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m src.workload.tunnel_recovery_benchmark --trials 5
+Trial 1: restart 1372.3 ms, 1 failed HTTP probes, observed downtime 2573.9 ms, post-restart recovery 2235.6 ms, restart to protected HTTP 3607.9 ms, HTTP 200 with ESP growth in both directions
+Trial 2: restart 1392.5 ms, 2 failed HTTP probes, observed downtime 2768.4 ms, post-restart recovery 2386.3 ms, restart to protected HTTP 3778.9 ms, HTTP 200 with ESP growth in both directions
+Trial 3: restart 1390.8 ms, 2 failed HTTP probes, observed downtime 2772.3 ms, post-restart recovery 2385.0 ms, restart to protected HTTP 3775.8 ms, HTTP 200 with ESP growth in both directions
+Trial 4: restart 1358.1 ms, 1 failed HTTP probes, observed downtime 2562.7 ms, post-restart recovery 2227.1 ms, restart to protected HTTP 3585.2 ms, HTTP 200 with ESP growth in both directions
+Trial 5: restart 1429.5 ms, 2 failed HTTP probes, observed downtime 2845.9 ms, post-restart recovery 2433.9 ms, restart to protected HTTP 3863.4 ms, HTTP 200 with ESP growth in both directions
+Verified recoveries: 5/5 attempted (5 planned)
+Report saved to /home/pranav/aegisnet-ai/logs/tunnel-recovery-benchmark.json
+$ .venv/bin/python -m pytest tests/test_tunnel_recovery_benchmark.py tests/test_viva_ipsec.py tests/test_ipsec_benchmark.py -q --tb=short
+16 passed, 1 warning in 2.45s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short
+258 passed, 2 deselected, 11 warnings in 17.94s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 867ms
+```
+
+All commands exited successfully. Both dashboards displayed the measured report in the browser. Each trial recorded an increase of five ESP packets in each direction. The median sampled downtime was 2768.351 ms and median post-restart recovery was 2384.990 ms. Docker had no remaining benchmark containers or network.

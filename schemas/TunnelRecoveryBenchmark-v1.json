@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "completed_at",
+    "peer",
+    "requested_trials",
+    "trials"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "peer": {
+      "const": "target-server"
+    },
+    "requested_trials": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "trials": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "restart_ms",
+          "recovery_ms",
+          "restart_to_verified_ms",
+          "downtime_ms",
+          "failed_probes",
+          "reapplied",
+          "esp"
+        ],
+        "properties": {
+          "restart_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "recovery_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restart_to_verified_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "downtime_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed_probes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reapplied": {
+            "type": "boolean"
+          },
+          "esp": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "client_to_server",
+                  "server_to_client"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "client_to_server": {
+                    "type": "object",
+                    "required": [
+                      "packets",
+                      "bytes"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "packets": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  },
+                  "server_to_client": {
+                    "type": "object",
+                    "required": [
+                      "packets",
+                      "bytes"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "packets": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

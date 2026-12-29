@@ -238,13 +238,14 @@ def create_workflows() -> Blueprint:
     def analytics():
         source = request.args.get("source", "live")
         hours = request.args.get("hours", "168")
-        if source not in ("live", "replay", "simulated", "ipsec", "response") or hours not in {str(value) for value in WINDOWS}:
+        if source not in ("live", "replay", "simulated", "ipsec", "response", "tunnel-recovery") or hours not in {str(value) for value in WINDOWS}:
             abort(400, description="Choose a supported analytics source and time window.")
         config = current_app.config
         result = load_analytics(source, int(hours), events=config["EVENTS"], detectors=config["DETECTORS"],
                                 ablation=config["ABLATION"], workflows=config["DEFENSE_WORKFLOWS"],
                                 failures=config["FAILURES"], now=time.time(), ipsec=config["IPSEC_BENCHMARK"],
-                                response=config["RESPONSE_BENCHMARK"])
+                                response=config["RESPONSE_BENCHMARK"],
+                                tunnel_recovery=config["TUNNEL_RECOVERY_BENCHMARK"])
         return jsonify(source=source, **result)
 
     @api.get("/topology/live")
