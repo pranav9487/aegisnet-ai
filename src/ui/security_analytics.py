@@ -21,6 +21,10 @@ from src.workload.defense_response_benchmark import (
 )
 from src.workload.ipsec_benchmark import REPORT_PATH as IPSEC_REPORT_PATH, summarize, validate_report
 
+from src.workload.tunnel_recovery_benchmark import (
+    REPORT_PATH as TUNNEL_RECOVERY_REPORT_PATH, validate_report as validate_tunnel_recovery_report,
+)
+
 WINDOWS = (24, 168, 720)
 WORKFLOW_LIMIT = 500
 _TEST_PREFIXES = ("REPLAY-", "DEMO-", "TEST-", "SIM-")
@@ -367,9 +371,68 @@ def response_analytics(path: Path) -> dict:
     return snapshot
 
 
+def tunnel_recovery_analytics(path: Path) -> dict:
+    notices = [
+        "Each trial restarts the server peer in a disposable Docker lab. Recovery requires HTTP 200 and increasing ESP packet and byte counters in both directions.",
+        "Observed downtime runs from the start of the first failed HTTP probe to verified recovery. It is an estimate based on probes. Post-restart recovery starts when Docker returns.",
+        "If no failed probe is sampled, observed downtime is unavailable. Results measure the benchmark runner's repair and verification cadence.",
+    ]
+    snapshot = {"metrics": [], "tables": [], "trend": [], "notices": notices}
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        validate_tunnel_recovery_report(report)
+    except FileNotFoundError:
+        notices.append("No benchmark report yet. Run python -m src.workload.tunnel_recovery_benchmark from the repository root.")
+        return snapshot
+    trials = report["trials"]
+    attempted = len(trials)
+    recovered = sum(trial["esp"] is not None for trial in trials)
+    snapshot["metrics"] = [
+        ratio("Verified tunnel recovery", recovered, attempted, "attempted trials recovered"),
+        metric("Trials attempted", attempted, f"{report['requested_trials']} planned"),
+        metric("Failed HTTP probes", sum(trial["failed_probes"] for trial in trials), "while Docker restarted"),
+    ]
+    stages = [
+        ("Docker restart", "restart_ms"),
+        ("Observed downtime", "downtime_ms"),
+        ("Post-restart recovery", "recovery_ms"),
+        ("Restart to verified HTTP", "restart_to_verified_ms"),
+    ]
+    timing_rows = []
+    for label, key in stages:
+        times = [trial[key] for trial in trials if trial[key] is not None]
+        timing_rows.append([label, len(times), *_timing_stats(times)])
+    trial_rows = []
+    for index, trial in enumerate(trials, 1):
+        esp = trial["esp"]
+        increments = [
+            f"+{entry['packets']} packets, +{entry['bytes']} bytes"
+            for entry in (esp[name] for name in ("client_to_server", "server_to_client"))
+        ] if esp else [None, None]
+        trial_rows.append([
+            index, "Verified" if esp else "Unconfirmed", "Reapplied" if trial["reapplied"] else "Retained",
+            trial["failed_probes"],
+            *(round(trial[key], 3) if trial[key] is not None else None for _, key in stages),
+            *increments,
+        ])
+    snapshot["tables"] = [
+        Table(title="Tunnel recovery timing",
+              columns=["Stage", "Timed samples", "Mean (ms)", "Median (ms)", "p95 (ms)"],
+              rows=timing_rows),
+        Table(title="Docker restart trials",
+              columns=["Trial", "Protected HTTP", "Managed IPsec", "Failed probes",
+                       "Restart (ms)", "Downtime (ms)", "Post-restart (ms)", "Restart to verified (ms)",
+                       "Client to server ESP", "Server to client ESP"],
+              rows=trial_rows),
+    ]
+    snapshot["latest_at"] = report["completed_at"]
+    return snapshot
+
+
 def load_analytics(source: str, hours: int, *, events: Path, detectors: Path, ablation: Path,
                    workflows: Path, failures: Path, now: float, ipsec: Path = IPSEC_REPORT_PATH,
-                   response: Path = RESPONSE_REPORT_PATH) -> dict:
+                   response: Path = RESPONSE_REPORT_PATH,
+                   tunnel_recovery: Path = TUNNEL_RECOVERY_REPORT_PATH) -> dict:
     if source == "live" and hours in WINDOWS:
         return live_analytics(events, now, hours)
     if source == "replay":
@@ -380,4 +443,6 @@ def load_analytics(source: str, hours: int, *, events: Path, detectors: Path, ab
         return ipsec_analytics(ipsec)
     if source == "response":
         return response_analytics(response)
+    if source == "tunnel-recovery":
+        return tunnel_recovery_analytics(tunnel_recovery)
     raise ValueError("Choose a supported analytics source and time window.")

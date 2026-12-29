@@ -42,6 +42,12 @@ The real embedding retrieval test is available separately with `python -m pytest
 - **How to use it** Start Docker Desktop. From the repository root, run `.venv/bin/python -m src.workload.defense_response_benchmark --trials 20 --docker-trials 5`. Open **Analytics** in React or **Security Performance Analytics** in Streamlit and choose **Defense response benchmark**.
 - **Why use it** Compare detector processing time and false positives on paired benign controls, then measure how long it takes to confirm HTTP recovery after a failed probe. Docker rolls back a temporary pause by unpausing the disposable server. Recovery time starts at the failed check. The pause is an administrative test fault and the HTTP success rate includes the deliberately failed requests. Policy previews run in dry run.
 
+## Tunnel Recovery Benchmark
+
+- **What it shows** Docker restart duration, sampled downtime, and time to verify protected HTTP after restarting the server peer. The dashboard shows sample counts, mean, median, p95, and per-trial ESP packet and byte increases.
+- **How to use it** Start Docker Desktop and run `.venv/bin/python -m src.workload.tunnel_recovery_benchmark --trials 5` from the repository root. Open **Analytics** in React or **Security Performance Analytics** in Streamlit, then choose **Tunnel recovery benchmark**.
+- **Why use it** Measure recovery on a disposable Docker network. The benchmark confirms protected HTTP before the restart, probes during the restart, and reapplies managed IPsec if state is missing. It verifies recovery with HTTP 200 and rising ESP counters in both directions. Sampled downtime starts at the first failed probe and ends at verification, so it depends on the probe cadence and includes verification overhead.
+
 ## Security Performance Analytics
 
 - **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.

@@ -33,7 +33,7 @@ FLOWS = (
 DIRECTIONS = ("client_to_server", "server_to_client")
 REQUEST = [
     "curl", "--disable", "--noproxy", "*", "--interface", CLIENT_IP,
-    "--silent", "--max-time", "3", "--header", "Connection: close", "--output", "/dev/null",
+    "--silent", "--header", "Connection: close", "--output", "/dev/null",
     "--write-out", "%{http_code} %{time_total}", f"http://{SERVER_IP}:{viva.PORT}/",
 ]
 
@@ -70,8 +70,8 @@ class BenchmarkLab:
             raise BenchmarkError(f"A benchmark configuration check failed in {peer} (exit {result.returncode}).")
         return result.stdout
 
-    def request(self) -> float | None:
-        result = self._run(["exec", "-T", viva.CLIENT, *REQUEST], timeout=10)
+    def request(self, *, timeout_seconds: float = 3) -> float | None:
+        result = self._run(["exec", "-T", viva.CLIENT, *REQUEST, "--max-time", str(timeout_seconds)], timeout=10)
         # curl writes status 000 for connection failures. Missing output is a runner error, not a sample.
         try:
             status, duration = result.stdout.split()
@@ -86,6 +86,8 @@ class BenchmarkLab:
 
     def _apply(self, commands: dict[str, list[str]]) -> None:
         for peer, lines in commands.items():
+            if not lines:
+                continue
             self.execute(peer, ["ip", "-batch", "-"], stdin="\n".join(lines) + "\n")
 
     def enable(self) -> None:
@@ -148,10 +150,8 @@ def measure(lab: BenchmarkLab, samples: int) -> dict:
         if before is not None:
             after = lab.counters()
             for direction, flow in zip(DIRECTIONS, FLOWS):
-                matches = [association for association in before if flow.matches_state(association)]
-                delta = (after[matches[0]].increase_from(before[matches[0]])
-                         if len(matches) == 1 and matches[0] in after else None)
-                if delta is None or delta.packets <= 0 or delta.bytes <= 0:
+                delta = esp_increase(flow, before, after)
+                if delta is None:
                     raise BenchmarkError(f"Measured IPsec-on requests did not verify ESP traffic in {direction}.")
                 totals[direction]["packets"] += delta.packets
                 totals[direction]["bytes"] += delta.bytes
@@ -160,6 +160,16 @@ def measure(lab: BenchmarkLab, samples: int) -> dict:
 
     return {"schema_version": 1, "completed_at": datetime.now(timezone.utc).isoformat(),
             "samples_per_mode": samples, "off_ms": groups["off"], "on_ms": groups["on"], "esp": totals}
+
+
+def esp_increase(flow: viva.Flow, before: dict[evidence.Association, evidence.Counters],
+                 after: dict[evidence.Association, evidence.Counters]) -> evidence.Counters | None:
+    """Return positive packet and byte growth for an unchanged managed association."""
+    matches = [association for association in before if flow.matches_state(association)]
+    if len(matches) != 1 or matches[0] not in after:
+        return None
+    delta = after[matches[0]].increase_from(before[matches[0]])
+    return delta if delta and delta.packets > 0 and delta.bytes > 0 else None
 
 
 def summarize(samples: list[float | None]) -> tuple[int, int, float, float | None, float | None]:
