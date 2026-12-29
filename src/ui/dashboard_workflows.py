@@ -39,6 +39,7 @@ from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 from src.ui.security_analytics import WINDOWS, load_analytics
+from src.ui.security_history import WINDOWS as HISTORY_WINDOWS, benchmark_trends, incident_trends
 from src.workload import ipsec_evidence, tunnel_health
 
 MAX_ALERTS = 100
@@ -234,6 +235,21 @@ def create_workflows() -> Blueprint:
         if request.get_json():
             abort(400, description="The offline evaluation uses a fixed profile.")
         return jsonify(run=run_evaluation(current_app.config["EVALUATIONS"], current_app.config["RULES"])), 201
+
+    @api.get("/history/incidents")
+    def historical_incidents():
+        days = request.args.get("days", "30")
+        if days not in {str(value) for value in HISTORY_WINDOWS}:
+            abort(400, description="Choose a 7, 30, or 90 day incident window.")
+        return jsonify(incident_trends(current_app.config["EVENTS"], int(days), now=time.time()))
+
+    @api.get("/history/benchmarks/<kind>")
+    def historical_benchmarks(kind: str):
+        paths = {"detectors": "DETECTORS", "ablation": "ABLATION", "ipsec": "IPSEC_BENCHMARK",
+                 "response": "RESPONSE_BENCHMARK", "tunnel": "TUNNEL_RECOVERY_BENCHMARK", "evaluation": "EVALUATIONS"}
+        if kind not in paths:
+            abort(404, description="Unknown benchmark.")
+        return jsonify(benchmark_trends(current_app.config[paths[kind]], kind))
 
     @api.get("/analytics")
     def analytics():

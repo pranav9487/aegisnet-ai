@@ -15,6 +15,7 @@
   ],
   "properties": {
     "schema_version": { "const": 1 },
+    "completed_at": { "type": "string", "format": "date-time" },
     "seed": { "type": "integer" },
     "case_count": { "$ref": "#/$defs/positive" },
     "rule_count": { "$ref": "#/$defs/positive" },

@@ -6,11 +6,12 @@ import json
 import math
 from pathlib import Path
 import sys
-from tempfile import NamedTemporaryFile
 from time import perf_counter, sleep
 from typing import TypedDict
 
 from jsonschema import Draft202012Validator, ValidationError
+
+from src.memory.benchmark_history import publish_report
 
 from src.workload import ipsec_evidence as evidence, viva_ipsec as viva
 from src.workload.ipsec_benchmark import (
@@ -144,16 +145,7 @@ def validate_report(report: Report) -> None:
 def write_report(path: Path, report: Report) -> None:
     """Publish only a complete, validated JSON document."""
     validate_report(report)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
-        pending = Path(handle.name)
-        try:
-            json.dump(report, handle, allow_nan=False)
-            handle.write("\n")
-            handle.close()
-            pending.replace(path)
-        finally:
-            pending.unlink(missing_ok=True)
+    publish_report(path, "tunnel", report)
 
 
 def main() -> int:

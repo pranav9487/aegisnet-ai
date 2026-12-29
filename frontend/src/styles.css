@@ -166,6 +166,7 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
 .analytics-trend-row time { font-size:.8rem; color:var(--sub) }
 .analytics-trend-series { display:grid; grid-template-columns:85px 1fr 48px; gap:8px; align-items:center; font-size:.8rem; }
 .analytics-trend-series strong { text-align:right; }
+.history-series { grid-template-columns:85px 1fr minmax(48px,72px); }
 
 @media(max-width:580px) {
   .topology-map { gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); padding:9px; }

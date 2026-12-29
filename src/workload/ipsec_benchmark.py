@@ -4,17 +4,17 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import math
-import os
 from pathlib import Path
 import secrets
 from statistics import median
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile
 from time import sleep
 from typing import Iterator
 
 from jsonschema import Draft202012Validator, ValidationError
+
+from src.memory.benchmark_history import publish_report
 
 from src.workload import ipsec_evidence as evidence, viva_ipsec as viva
 
@@ -195,16 +195,7 @@ def validate_report(report: dict) -> None:
 
 def write_report(path: Path, report: dict) -> None:
     validate_report(report)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
-        pending = Path(handle.name)
-        try:
-            json.dump(report, handle, allow_nan=False)
-            handle.write("\n")
-            handle.close()
-            pending.replace(path)
-        finally:
-            pending.unlink(missing_ok=True)
+    publish_report(path, "ipsec", report)
 
 
 def main() -> int:

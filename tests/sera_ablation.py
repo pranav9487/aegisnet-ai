@@ -11,11 +11,12 @@ from dataclasses import dataclass
 from math import ceil
 from pathlib import Path
 from statistics import median
-from tempfile import NamedTemporaryFile, TemporaryDirectory
+from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 from typing import TypedDict
 
 from src.enforcer.mitigations import blockable_source
+from src.memory.benchmark_history import publish_report
 from src.memory.diverse_ranker import DiverseRanker, evaluate_symbolic_predicate
 from src.memory.experience_store import ExperienceStore, VALID_ATTACK_CLASSES, VALID_REMEDIATIONS, validate_experience_rule
 from src.memory.network_graph import check_gateway_protection, get_default_graph
@@ -216,16 +217,7 @@ def run_ablation(cases: list[Case], rules: list[dict], ranker: DiverseRanker, se
 
 
 def _write_report(path: Path, report: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    output = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
-    temporary = Path(output.name)
-    try:
-        with output:
-            json.dump(report, output, indent=2)
-            output.write("\n")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    publish_report(path, "ablation", report)
 
 
 def print_summary(report: dict) -> None:

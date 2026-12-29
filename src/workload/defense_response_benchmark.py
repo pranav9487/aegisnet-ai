@@ -6,11 +6,12 @@ import math
 from pathlib import Path
 from random import Random
 import sys
-from tempfile import NamedTemporaryFile
 from time import perf_counter, sleep
 from typing import TypedDict
 
 from jsonschema import Draft202012Validator, ValidationError
+
+from src.memory.benchmark_history import publish_report
 
 from src.agents.orchestrator import preview_defense
 from src.enforcer.defenses import DEFENSE_CLASSES, run_defense
@@ -159,16 +160,7 @@ def validate_report(report: BenchmarkReport) -> None:
 def write_report(path: Path, report: BenchmarkReport) -> None:
     """Atomically publish a complete, validated report."""
     validate_report(report)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
-        pending = Path(handle.name)
-        try:
-            json.dump(report, handle, allow_nan=False)
-            handle.write("\n")
-            handle.close()
-            pending.replace(path)
-        finally:
-            pending.unlink(missing_ok=True)
+    publish_report(path, "response", report)
 
 
 def main() -> int:
