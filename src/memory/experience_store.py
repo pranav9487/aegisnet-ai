@@ -119,18 +119,23 @@ class ExperienceStore:
         persist_dir: Optional[str] = None,
         client: Optional[Any] = None,
         embedding_fn: Optional[Any] = None,
+        *,
+        existing_only: bool = False,
     ) -> None:
         self.persist_dir = persist_dir or os.getenv("CHROMA_PERSIST_DIR", "./data/chromadb")
-        os.makedirs(self.persist_dir, exist_ok=True)
+        if existing_only:
+            if client is None and not os.path.isfile(os.path.join(self.persist_dir, "chroma.sqlite3")):
+                raise FileNotFoundError("The local experience index has not been built.")
+        else:
+            os.makedirs(self.persist_dir, exist_ok=True)
 
+        embedding_options = {"local_files_only": True} if existing_only else {}
         self.embedding_fn = embedding_fn or embedding_functions.SentenceTransformerEmbeddingFunction(
-            model_name=self.MODEL_NAME
+            model_name=self.MODEL_NAME, **embedding_options,
         )
         self.client = client or chromadb.PersistentClient(path=self.persist_dir)
-        self.collection = self.client.get_or_create_collection(
-            name=self.COLLECTION_NAME,
-            embedding_function=self.embedding_fn,
-        )
+        open_collection = self.client.get_collection if existing_only else self.client.get_or_create_collection
+        self.collection = open_collection(name=self.COLLECTION_NAME, embedding_function=self.embedding_fn)
 
     def add_rule(self, rule: Dict[str, Any]) -> None:
         """Validate and upsert a single experience rule."""

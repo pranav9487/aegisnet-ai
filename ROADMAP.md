@@ -1682,3 +1682,25 @@ $ npm run build
 ```
 
 All commands exited successfully. Both dashboards displayed the measured report in the browser. Each trial recorded an increase of five ESP packets in each direction. The median sampled downtime was 2768.351 ms and median post-restart recovery was 2384.990 ms. Docker had no remaining benchmark containers or network.
+
+## Explainable AI decision comparison
+
+### Expected Output
+
+React and Streamlit compare recorded LLM triage, deterministic response previews, and SERA-IDS catalog guidance for the same selected incident. The view shows agreement on available classifications and the shortlisted rules with their observed predicates. Missing or corrected model classifications are disclosed. The explicit provider action sends only protocol and numeric observations and has no enforcement path.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m pytest tests/test_decision_comparison.py tests/test_incident_evidence.py tests/test_dashboard_workflows.py tests/test_orchestrator.py -q --tb=short
+24 passed, 1 warning in 4.00s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short
+263 passed, 2 deselected, 11 warnings in 23.37s
+$ npm run build
+✓ 31 modules transformed.
+✓ built in 1.08s
+```
+
+Both browser views loaded the DNS fixture and compared the deterministic preview with actual local MiniLM and Chroma results. The fixture showed no recorded LLM triage. Both methods classified it as DNS spoofing. The preview displayed “Filter UDP replies on port 53,” and SERA-IDS rule EXP-064 displayed “Monitor only” with the observed duplicate response count of 2.
+
+The explicit provider action was tested with a stubbed Groq response through the React API and Streamlit. A Flask smoke check combined the stubbed response with the real local SERA-IDS index. It returned all three rows for REPLAY-DNS-01 and reported agreement for all three classification pairs. No external provider was contacted.

@@ -25,6 +25,7 @@ from src.sensor.packet_engine import MAC_FLOOD_THRESHOLD, UDP_RATE_THRESHOLD
 from src.ui.ablation_view import load_ablation_report
 from src.ui.adaptive_view import comparison, example_windows, read_snapshot
 from src.ui.correlation_view import guided_replay
+from src.ui.decision_comparison import compare_decisions
 from src.ui.decision_review_view import decisions_for
 from src.ui.defense_workflow import (
     MODES, WorkflowConflict, decide_run, public_run, recent_runs, save_run, start_run,
@@ -346,6 +347,14 @@ def create_workflows() -> Blueprint:
             {key: event[key] for key in ("stage", "timestamp", "policy_id", "details", "rule_ids")}
             for event in events
         ], decisions=[{**asdict(decision), "id": decision.decision_id} for decision in decisions])
+
+    @api.route("/decision-comparison/<scope>/<ref>", methods=["GET", "POST"])
+    def decision_comparison(scope: str, ref: str):
+        run_llm = request.method == "POST"
+        if run_llm and request.get_json().get("run_llm") is not True:
+            abort(400, description="Confirm the request to run LLM triage.")
+        alert, _, events, _, _ = investigation(scope, ref, include_preview=False)
+        return jsonify(compare_decisions(alert, scope, events, run_llm=run_llm))
 
     @api.get("/impact")
     def impact():

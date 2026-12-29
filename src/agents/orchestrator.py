@@ -247,7 +247,9 @@ Output JSON only."""
     # on this critical field — enforce it from the ground truth telemetry.
     if attacker_mac or detection_engine in MONITOR_ONLY_ENGINES:
         triage["attacker_mac"] = attacker_mac
+    classification_source = "deterministic" if provider == "deterministic_fallback" else "llm"
     if triage.get("attack_class") not in TRIAGE_CLASSES:
+        classification_source = "deterministic"
         triage["attack_class"] = _deterministic_triage(telemetry)["attack_class"]
     if claimed_ip:
         triage["victim_ip"] = claimed_ip
@@ -274,6 +276,7 @@ Output JSON only."""
             **triage,
             "alert_ref": telemetry.get("alert_id"),
             "provider": provider,
+            "classification_source": classification_source,
             "experience_rule_ids": rule_ids,
         })
     except Exception:  # pragma: no cover — best-effort

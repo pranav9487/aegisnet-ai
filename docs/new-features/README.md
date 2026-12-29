@@ -66,6 +66,12 @@ The real embedding retrieval test is available separately with `python -m pytest
 - **How to use it** Open **Defense Workflow** in React. Use **Recorded lab alerts** for **Monitor Only** or choose **Saved examples** to practice the complete workflow. Try **DNS spoofing** in **Assisted** mode, pick **High latency**, run it, and click **Approve simulation**. Try **UDP flooding** in **Autonomous** mode with **Healthy connection** to see a low-impact response proceed automatically.
 - **Why use it** Show which evidence supported a decision, when an operator must intervene, and how a simulated rollback restores health. A blocked projection stops the run. A projection requiring review waits for approval. Execution and rollback use in-memory state, and the probes are synthetic.
 
+## Explainable AI Decision Comparison
+
+- **What it shows** Recorded LLM triage, the current deterministic response preview, and SERA-IDS classification and catalog guidance for one incident. See which classifications agree, which rule IDs supported each result, and which shortlisted predicates passed.
+- **How to use it** In React, open **Incidents** or load a fixture in **Saved Replay**. In Streamlit, select an incident under **Incident Evidence and Recovery**. Open **Explainable AI Decision Comparison** and click **Compare decisions**. The DNS spoofing fixture is a quick example. Choose **Run LLM triage** to request a classification for the same alert from a configured Groq or Gemini provider.
+- **Why use it** See where approaches agree on the alert class and suggest different responses. **Compare decisions** uses the linked live triage record when available. An on-demand request sends the protocol and numeric observations and shows only validated classifications, confidence, and cited observations. SERA-IDS uses the local Chroma index and cached MiniLM model. Response previews and catalog guidance are read-only evidence.
+
 ## AI Decision Review and Feedback
 
 - **What it does** Lets you assess a recorded triage classification, a policy proposal or a deterministic preview. The panel shows the incident evidence, recorded triage confidence when available and feedback on similar decisions.

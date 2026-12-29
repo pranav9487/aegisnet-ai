@@ -35,6 +35,7 @@ from src.ui.ablation_view import render_ablation
 from src.ui.adaptive_view import render_adaptive
 from src.ui.analytics_view import render_analytics
 from src.ui.correlation_view import render_correlation
+from src.ui.decision_comparison_view import render_decision_comparison
 from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
 from src.ui.evaluation_view import render_evaluation
@@ -533,6 +534,8 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
             with st.expander("Incident dry-run plan"):
                 st.code(plan, language=None)
 
+    render_decision_comparison(alert, {"replay": "fixture", "simulated": "simulation"}.get(report_origin, "live"),
+                               events, CLASS_LABELS)
     render_decision_review(REVIEWS_PATH, replay_enabled, CLASS_LABELS, alert, preview, events, rules)
 
     if not preview and not replay_enabled and alert["attack_class"] not in DEFENSE_CLASSES:

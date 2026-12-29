@@ -23,7 +23,7 @@ _ACTIONS = {
 _STATUSES = {"Monitor only", "Isolation denied", "Would isolate source MAC", "No mitigation proposed"}
 
 
-def _preview_summary(preview: dict) -> str | None:
+def preview_summary(preview: dict) -> str | None:
     status = preview.get("status")
     if status in _STATUSES:
         return status + (" + IPsec ESP" if preview.get("ipsec_proposed") is True else "")
@@ -73,7 +73,7 @@ def decisions_for(alert: dict, replay: bool, preview: dict | None, events: list[
         else:
             continue
         result[decision.decision_id] = decision
-    if preview and (summary := _preview_summary(preview)):
+    if preview and (summary := preview_summary(preview)):
         decision = Decision(**base, kind="Deterministic preview", recommendation=summary,
                             policy_id=None, triage_provider=None, triage_confidence=None, triage_rules=())
         result[decision.decision_id] = decision

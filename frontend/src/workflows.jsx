@@ -265,6 +265,54 @@ function IncidentReportDownload({scope, incidentRef}) {
   </div>;
 }
 
+function DecisionComparison({scope, incidentRef}) {
+  const [mode, setMode] = useState(null);
+  const path = `decision-comparison/${scope}/${encodeURIComponent(incidentRef)}`;
+  const recorded = useResource(mode === "recorded" ? path : null);
+  const provider = useAction();
+  const data = mode === "provider" ? provider.result : recorded.data;
+  const error = mode === "provider" ? provider.error : recorded.error;
+  const busy = mode === "provider" ? provider.busy : mode === "recorded" && !data && !error;
+
+  function compareRecorded() {
+    if (mode === "recorded") recorded.reload();
+    else setMode("recorded");
+  }
+
+  function compareProvider() {
+    setMode("provider");
+    provider.run(path, {run_llm: true});
+  }
+  const classification = value => value ? labels[value] ?? value : null;
+  return <Panel title="Explainable AI Decision Comparison"
+    subtitle="Compare recorded triage, a dry-run response, and local rule retrieval for the same observation.">
+    <div className="filters">
+      <button type="button" className="secondary" disabled={busy} onClick={compareRecorded}>Compare decisions</button>
+      <button type="button" className="secondary" disabled={busy} onClick={compareProvider}>Run LLM triage</button>
+    </div>
+    <p className="empty">Run LLM triage sends the protocol and numeric observations to the configured provider.</p>
+    <Status error={error} busy={busy} pending="Comparing decisions…" />
+    {data && <>
+      <p>{data.incident_id} · {data.metric} · {data.value ?? "Unavailable"}</p>
+      <Table heads={["Method", "Source", "Classification", "Response or catalog guidance", "Model confidence", "Evidence", "Rule IDs"]}
+        rows={data.methods.map(row => [row.method, row.source, classification(row.classification), row.response,
+          row.confidence == null ? null : new Intl.NumberFormat(undefined, {style: "percent"}).format(row.confidence),
+          row.explanation, row.rule_ids.join(", ") || null])} />
+      <h3>Classification agreement</h3>
+      {data.class_comparisons.length ? <ul>{data.class_comparisons.map(pair =>
+        <li key={pair.left + pair.right}>{pair.left} and {pair.right} · {pair.result}</li>
+      )}</ul> : <p className="empty">At least two methods need a classification to compare.</p>}
+      {data.sera_shortlist.length > 0 && <>
+        <h3>SERA-IDS shortlist</h3>
+        <p className="empty">{data.sera_pool_size} indexed candidates · {data.sera_shortlist.length} shortlisted</p>
+        <Table heads={["Rule", "Class", "Predicates", "Conditions and observations", "Catalog guidance"]}
+          rows={data.sera_shortlist.map(rule => [rule.id, classification(rule.class), rule.retained ? "Passed" : "Failed",
+            rule.conditions, rule.guidance])} />
+      </>}
+    </>}
+  </Panel>;
+}
+
 export function Investigation({scope, incidentRef, topology}) {
   const path = scope && incidentRef ? `investigation/${scope}/${encodeURIComponent(incidentRef)}` : null;
   const {data, error} = useResource(path);
@@ -284,6 +332,7 @@ export function Investigation({scope, incidentRef, topology}) {
           : <p className="empty">No linked backend outcomes in this feed.</p>}
       </>}
     </Panel>
+    {data && <DecisionComparison key={path} scope={scope} incidentRef={incidentRef} />}
     <Impact selection={selection} topology={topology} />
     {data && <Reviews key={path} selection={selection} decisions={data.decisions} defaultFeed={scope === "live" ? "live" : "replay"} />}
   </div>;
