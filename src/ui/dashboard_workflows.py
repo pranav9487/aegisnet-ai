@@ -40,6 +40,7 @@ from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 from src.ui.security_analytics import WINDOWS, load_analytics
 from src.ui.security_history import WINDOWS as HISTORY_WINDOWS, benchmark_trends, incident_trends
+from src.ui.research_report import BENCHMARK_CONFIG, FORMATS as RESEARCH_FORMATS, build_research_report, export_research_report
 from src.workload import ipsec_evidence, tunnel_health
 
 MAX_ALERTS = 100
@@ -245,11 +246,28 @@ def create_workflows() -> Blueprint:
 
     @api.get("/history/benchmarks/<kind>")
     def historical_benchmarks(kind: str):
-        paths = {"detectors": "DETECTORS", "ablation": "ABLATION", "ipsec": "IPSEC_BENCHMARK",
-                 "response": "RESPONSE_BENCHMARK", "tunnel": "TUNNEL_RECOVERY_BENCHMARK", "evaluation": "EVALUATIONS"}
-        if kind not in paths:
+        if kind not in BENCHMARK_CONFIG:
             abort(404, description="Unknown benchmark.")
-        return jsonify(benchmark_trends(current_app.config[paths[kind]], kind))
+        return jsonify(benchmark_trends(current_app.config[BENCHMARK_CONFIG[kind]], kind))
+
+    @api.get("/research-report")
+    def research_report():
+        days = request.args.get("days", "30")
+        file_format = request.args.get("format")
+        if days not in {str(value) for value in HISTORY_WINDOWS}:
+            abort(400, description="Choose a 7, 30, or 90 day incident window.")
+        if file_format is not None and file_format not in RESEARCH_FORMATS:
+            abort(400, description="Choose PDF or JSON.")
+        config = current_app.config
+        reports = {kind: config[key] for kind, key in BENCHMARK_CONFIG.items()}
+        report = build_research_report(config["EVENTS"], reports, int(days), now=time.time())
+        if file_format is None:
+            return jsonify(report)
+        try:
+            content, mime, filename = export_research_report(report, file_format)
+        except ImportError:
+            abort(503, description="PDF export requires ReportLab. Install the project requirements or choose JSON.")
+        return send_file(BytesIO(content), mimetype=mime, as_attachment=True, download_name=filename)
 
     @api.get("/analytics")
     def analytics():

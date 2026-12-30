@@ -6,6 +6,7 @@ import time
 import pandas as pd
 import streamlit as st
 
+from src.ui.research_report_view import render_research_report
 from src.ui.security_history_view import render_history
 from src.ui.security_analytics import IPSEC_REPORT_PATH, RESPONSE_REPORT_PATH, TUNNEL_RECOVERY_REPORT_PATH, load_analytics
 
@@ -19,13 +20,16 @@ def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows
     st.subheader("Security Performance Analytics", anchor="security-performance-analytics")
     sources = {"Live": "live", "Replay": "replay", "Simulated": "simulated",
                "IPsec benchmark": "ipsec", "Defense response benchmark": "response",
-               "Tunnel recovery benchmark": "tunnel-recovery", "History": "history"}
+               "Tunnel recovery benchmark": "tunnel-recovery", "History": "history", "Research report": "research-report"}
     selected = st.radio("Analytics source", list(sources), horizontal=True)
     source = sources[selected]
-    if source == "history":
-        render_history(events, {"detectors": detectors, "ablation": ablation, "ipsec": ipsec,
-                                "response": response, "tunnel": tunnel_recovery,
-                                "evaluation": evaluations or events.with_name("evaluations.db")}, class_labels)
+    if source in ("history", "research-report"):
+        reports = {"detectors": detectors, "ablation": ablation, "ipsec": ipsec, "response": response,
+                   "tunnel": tunnel_recovery, "evaluation": evaluations or events.with_name("evaluations.db")}
+        if source == "history":
+            render_history(events, reports, class_labels)
+        else:
+            render_research_report(events, reports)
         return
     hours = 168
     if source in ("live", "simulated"):
