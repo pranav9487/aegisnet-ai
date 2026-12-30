@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import json
 import random
-import os
-from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 from jsonschema import Draft7Validator
 from src.agents import orchestrator
 from src.agents.validator import load_schema, validate_policy
+from src.memory.benchmark_history import publish_report
 from src.memory.diverse_ranker import evaluate_symbolic_predicate
 from src.memory.network_graph import check_gateway_protection
 from src.sensor.observation_replay import SCENARIOS, UNTRUSTED_MAC
@@ -76,11 +75,8 @@ def run_extended_benchmark(trials: int, seed: int, report_path: Path | None = No
     print(f"AegisNet-AI (Overall)    -> Unsafe Response Decisions: {unsafe_decisions}")
     print(f"Benign controls raising alerts: {false_positives}")
     if report_path is not None:
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(mode="w", dir=report_path.parent, delete=False) as output:
-            json.dump({"seed": seed, "classes": results, "benign_controls": trials * len(SCENARIOS),
-                       "false_positives": false_positives}, output)
-        os.replace(output.name, report_path)
+        publish_report(report_path, "detectors", {"seed": seed, "classes": results,
+                       "benign_controls": trials * len(SCENARIOS), "false_positives": false_positives})
     if meets_floors and unsafe_decisions == 0 and false_positives == 0:
         print("[ASSERTION OK] All seven offline detector recall floors and response-safety checks passed.")
         return 0

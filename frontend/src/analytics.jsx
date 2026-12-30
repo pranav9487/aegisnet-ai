@@ -1,9 +1,10 @@
 import React, {useState} from "react";
 import {labels} from "./model.js";
 import {useResource} from "./workflows.jsx";
+import {HistoricalIntelligence} from "./security-history.jsx";
 
 const sources = [["live", "Live"], ["replay", "Replay"], ["simulated", "Simulated"], ["ipsec", "IPsec benchmark"],
-  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"]];
+  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["history", "History"]];
 const windows = [[24, "Last 24 hours"], [168, "Last 7 days"], [720, "Last 30 days"]];
 const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3});
 
@@ -47,13 +48,14 @@ function LiveTrend({trend, hours}) {
 export function SecurityAnalytics() {
   const [source, setSource] = useState("live");
   const [hours, setHours] = useState("168");
-  const {data, error, reload} = useResource("analytics?" + new URLSearchParams({source, hours}), source === "live" ? 15000 : 0);
+  const route = source === "history" ? null : "analytics?" + new URLSearchParams({source, hours});
+  const {data, error, reload} = useResource(route, source === "live" ? 15000 : 0);
 
   return <div className="stack">
     <section className="card">
       <div className="card-heading"><div><h2>Measurement source</h2>
         <p>Choose a source to see its own measurements and sample counts.</p></div>
-        <button type="button" className="secondary" onClick={reload}>Refresh analytics</button>
+        {route && <button type="button" className="secondary" onClick={reload}>Refresh analytics</button>}
       </div>
       <div className="analytics-controls">
         <div role="group" aria-label="Analytics source">
@@ -65,10 +67,11 @@ export function SecurityAnalytics() {
         </select></label>}
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
-      {!data && !error && <p className="empty" role="status">Loading analytics…</p>}
+      {route && !data && !error && <p className="empty" role="status">Loading analytics…</p>}
       {data?.latest_at && <p className="empty">{["ipsec", "response", "tunnel-recovery"].includes(source) ? "Benchmark completed" : "Latest contributing event"} · {new Date(data.latest_at).toISOString()}</p>}
       {data?.notices.map(note => <p className="empty analytics-note" key={note}>{note}</p>)}
     </section>
+    {source === "history" && <HistoricalIntelligence />}
     {data?.metrics.length > 0 && <div className="metrics workflow-metrics analytics-metrics">
       {data.metrics.map(item => <div key={item.label}>
         <span>{item.label}</span>

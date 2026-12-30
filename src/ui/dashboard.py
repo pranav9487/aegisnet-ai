@@ -679,5 +679,5 @@ render_ipsec_evidence(EVENTS_LOG_PATH)
 render_analytics(events=EVENTS_LOG_PATH, detectors=BENCHMARK_PATH, ablation=ABLATION_REPORT_PATH,
                  workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS,
                  ipsec=IPSEC_BENCHMARK_PATH, response=RESPONSE_BENCHMARK_PATH,
-                 tunnel_recovery=TUNNEL_RECOVERY_BENCHMARK_PATH)
+                 tunnel_recovery=TUNNEL_RECOVERY_BENCHMARK_PATH, evaluations=EVALUATIONS_PATH)
 render_evaluation(EVALUATIONS_PATH, _REPO_ROOT / "data" / "raw_rules", CLASS_LABELS)

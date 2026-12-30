@@ -1704,3 +1704,27 @@ $ npm run build
 Both browser views loaded the DNS fixture and compared the deterministic preview with actual local MiniLM and Chroma results. The fixture showed no recorded LLM triage. Both methods classified it as DNS spoofing. The preview displayed “Filter UDP replies on port 53,” and SERA-IDS rule EXP-064 displayed “Monitor only” with the observed duplicate response count of 2.
 
 The explicit provider action was tested with a stubbed Groq response through the React API and Streamlit. A Flask smoke check combined the stubbed response with the real local SERA-IDS index. It returned all three rows for REPLAY-DNS-01 and reported agreement for all three classification pairs. No external provider was contacted.
+
+## Historical security intelligence
+
+### Expected Output
+
+React and Streamlit show historical live sensor alerts by UTC day and detector, with duplicate IDs and replay records excluded. Repeated benchmark runs written to the same report path appear as separate points with sample counts. Existing reports remain readable. The Streamlit benchmark chart displays its time axis in UTC.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m tests.benchmark_suite --attack-classes all --trials 5 --report /tmp/aegisnet-history-ec56573/detectors.json
+BENCHMARK RESULTS (5 TRIALS x 7 ATTACK CLASSES)
+[ASSERTION OK] All seven offline detector recall floors and response-safety checks passed.
+$ .venv/bin/python -m tests.benchmark_suite --attack-classes all --trials 10 --report /tmp/aegisnet-history-ec56573/detectors.json
+BENCHMARK RESULTS (10 TRIALS x 7 ATTACK CLASSES)
+[ASSERTION OK] All seven offline detector recall floors and response-safety checks passed.
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short
+267 passed, 2 deselected, 11 warnings in 18.48s
+$ npm run build
+✓ 32 modules transformed.
+✓ built in 1.05s
+```
+
+Both dashboard views displayed 4,495 distinct sensor alert IDs across five dates in the 30-day log window. The two saved detector benchmark points showed 100% recall with 35 and 70 samples. The Streamlit test verified the plotted UTC scale. An existing ablation report could also be republished with a completion timestamp and still pass report validation.

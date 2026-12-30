@@ -48,6 +48,12 @@ The real embedding retrieval test is available separately with `python -m pytest
 - **How to use it** Start Docker Desktop and run `.venv/bin/python -m src.workload.tunnel_recovery_benchmark --trials 5` from the repository root. Open **Analytics** in React or **Security Performance Analytics** in Streamlit, then choose **Tunnel recovery benchmark**.
 - **Why use it** Measure recovery on a disposable Docker network. The benchmark confirms protected HTTP before the restart, probes during the restart, and reapplies managed IPsec if state is missing. It verifies recovery with HTTP 200 and rising ESP counters in both directions. Sampled downtime starts at the first failed probe and ends at verification, so it depends on the probe cadence and includes verification overhead.
 
+## Historical Security Intelligence
+
+- **What it shows** Daily live sensor alert counts, high or critical alerts, and a detector breakdown for 7, 30, or 90 UTC days. Benchmark charts show saved runs with per-metric sample counts. Choose Detector replay, SERA-IDS ablation, IPsec performance, Defense response, Tunnel recovery, or Offline evaluation.
+- **How to use it** Open **Analytics → History** in React or choose **History** under **Security Performance Analytics** in Streamlit. Select an incident window and a benchmark metric. Run the same benchmark again with its existing report path to add a point, then click **Refresh history**.
+- **Why use it** Track changes across days and runs. Incident counts deduplicate sensor alert IDs and exclude replay and simulation records. The latest 100 runs per file-backed benchmark are retained locally. Earlier runs are available when their reports or archive were kept. Offline evaluation uses its existing run history.
+
 ## Security Performance Analytics
 
 - **What it does** Shows three independent views. **Live** summarizes observed alerts, sampled HTTP and ESP results, and outcomes linked to live policies. **Replay** compares seven-class detector results and the three saved SERA-IDS methods. **Simulated** shows in-memory workflow outcomes and standalone recovery demo rollbacks.
