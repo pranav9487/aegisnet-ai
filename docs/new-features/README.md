@@ -18,6 +18,12 @@ For a suggested presentation order and the measured Docker results, open the [st
 
 The real embedding retrieval test is available separately with `python -m pytest tests/test_experience_store.py::test_diverse_retrieval_with_cached_model`. It requires the cached model and a bootstrapped rule catalog.
 
+## Automated Research Report Generator
+
+- **What it shows** A consolidated report with a daily sensor alert chart, a detector breakdown, and results from Detector replay, SERA-IDS ablation, IPsec performance, Defense response, Tunnel recovery, and Offline evaluation. Benchmark tables show the two most recent saved runs when available, with timestamps and sample counts.
+- **How to use it** Open **Analytics → Research report** in React or **Security Performance Analytics → Research report** in Streamlit. Choose 7, 30, or 90 UTC days for the incident log, select **PDF** or **JSON**, and click **Download research report**. The PDF includes charts and tables. JSON provides the same underlying figures for analysis.
+- **Why use it** Include measured results in the research write-up with evidence labels and limits. The generator reads existing reports and the incident log. The incident date filter applies only to the live log, and each benchmark uses its own saved history.
+
 ## Automated Incident Reports
 
 - **What it does** Exports the selected incident as a formatted PDF, structured JSON, or spreadsheet-ready CSV. It includes the alert, MITRE ATT&CK mapping, matched rule predicates, policy checks, linked timeline, and the recorded outcome.

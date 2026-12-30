@@ -2,9 +2,10 @@ import React, {useState} from "react";
 import {labels} from "./model.js";
 import {useResource} from "./workflows.jsx";
 import {HistoricalIntelligence} from "./security-history.jsx";
+import {ResearchReport} from "./research-report.jsx";
 
 const sources = [["live", "Live"], ["replay", "Replay"], ["simulated", "Simulated"], ["ipsec", "IPsec benchmark"],
-  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["history", "History"]];
+  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["history", "History"], ["research-report", "Research report"]];
 const windows = [[24, "Last 24 hours"], [168, "Last 7 days"], [720, "Last 30 days"]];
 const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3});
 
@@ -48,7 +49,7 @@ function LiveTrend({trend, hours}) {
 export function SecurityAnalytics() {
   const [source, setSource] = useState("live");
   const [hours, setHours] = useState("168");
-  const route = source === "history" ? null : "analytics?" + new URLSearchParams({source, hours});
+  const route = ["history", "research-report"].includes(source) ? null : "analytics?" + new URLSearchParams({source, hours});
   const {data, error, reload} = useResource(route, source === "live" ? 15000 : 0);
 
   return <div className="stack">
@@ -72,6 +73,7 @@ export function SecurityAnalytics() {
       {data?.notices.map(note => <p className="empty analytics-note" key={note}>{note}</p>)}
     </section>
     {source === "history" && <HistoricalIntelligence />}
+    {source === "research-report" && <ResearchReport />}
     {data?.metrics.length > 0 && <div className="metrics workflow-metrics analytics-metrics">
       {data.metrics.map(item => <div key={item.label}>
         <span>{item.label}</span>

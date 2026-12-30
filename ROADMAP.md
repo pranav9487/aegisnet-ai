@@ -1728,3 +1728,23 @@ $ npm run build
 ```
 
 Both dashboard views displayed 4,495 distinct sensor alert IDs across five dates in the 30-day log window. The two saved detector benchmark points showed 100% recall with 35 and 70 samples. The Streamlit test verified the plotted UTC scale. An existing ablation report could also be republished with a completion timestamp and still pass report validation.
+
+## Automated research report generator
+
+### Expected Output
+
+Both dashboards preview the selected incident window and the available benchmark results. PDF and JSON report downloads include incident summaries, saved benchmark metrics, sample counts, evidence labels, and interpretation limits. The PDF includes charts and tables. Unavailable sources are identified in the report.
+
+### Actual Output
+
+```text
+$ .venv/bin/python -m pytest tests/test_research_report.py tests/test_security_history.py tests/test_incident_reports.py -q --tb=short
+11 passed, 1 warning in 3.53s
+$ .venv/bin/python -m pytest tests -m 'not integration' -q --tb=short
+270 passed, 2 deselected, 11 warnings in 21.78s
+$ npm run build
+✓ 33 modules transformed.
+✓ built in 1.09s
+```
+
+Both browser previews showed 4,495 distinct sensor alerts for the same 30-day window. The React PDF download completed, and the Streamlit test exercised the PDF and JSON controls. PDF text extraction confirmed two pages, the incident count, all six benchmark sections, and their evidence labels. The JSON download matched the preview data in the API test.
