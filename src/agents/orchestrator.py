@@ -94,7 +94,7 @@ class AgentSecurityState(TypedDict, total=False):
 # LLM provider helpers
 # ---------------------------------------------------------------------------
 
-def _call_groq(prompt: str, system: str, model: str = "llama-3.1-8b-instant") -> str:
+def _call_groq(prompt: str, system: str, model: str = "qwen/qwen3.8-27b") -> str:
     """Call Groq API. Returns raw text response. Raises on failure."""
     from groq import Groq  # type: ignore
 
