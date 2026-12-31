@@ -82,7 +82,7 @@ def test_streamlit_compares_replay_and_explains_predicate_results(tmp_path, monk
     assert shortlist["Predicates"].tolist() == ["Failed", "Passed"]
     assert any("Deterministic rules and SERA-IDS · Agree" in item.value for item in app.text)
     monkeypatch.setenv("GROQ_API_KEY", "unused-test-placeholder")
-    monkeypatch.setattr(orchestrator, "_llm_call_with_fallback", lambda *_: (
+    monkeypatch.setattr(orchestrator, "_llm_call_with_fallback", lambda *_, **__: (
         '{"attack_class":"DNS_SPOOF_MITM","confidence":0.92,"signals":["dns_answer_mismatch"]}', "groq",
     ))
     app.button(key="run_incident_llm").click().run()
@@ -140,7 +140,7 @@ def test_on_demand_model_is_explicit_and_sends_only_observed_features(monkeypatc
 def test_invalid_model_class_is_recorded_as_deterministic(monkeypatch):
     publish = Mock()
     monkeypatch.setattr("src.events.emit_event", publish)
-    monkeypatch.setattr(orchestrator, "_llm_call_with_fallback", lambda *_: ('{"attack_class":"unknown"}', "groq"))
+    monkeypatch.setattr(orchestrator, "_llm_call_with_fallback", lambda *_, **__: ('{"attack_class":"unknown"}', "groq"))
     raw = deepcopy(replay_alert(DNS)["raw_payload"])
     state = orchestrator.node_threat_triage({"telemetry": raw})
     assert state["triage_diagnostic"]["attack_class"] == DNS

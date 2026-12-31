@@ -88,8 +88,6 @@ def _observations(raw: dict) -> dict[str, str | int | float | bool]:
 
 def _on_demand_llm(raw: dict, row: DecisionRow) -> DecisionRow:
     """Request only a classification and cited metric names. The output never enters policy generation."""
-    if not (os.getenv("GROQ_API_KEY") or os.getenv("GEMINI_API_KEY")):
-        return {**row, "explanation": "Configure a Groq or Gemini API key to run an on-demand comparison."}
     observations = _observations(raw)
     directive = (
         "Classify this network observation. Return JSON with attack_class, confidence (a number from 0 to 1), "
@@ -97,20 +95,24 @@ def _on_demand_llm(raw: dict, row: DecisionRow) -> DecisionRow:
         "If evidence is insufficient use ABSTAIN. Do not propose actions. Allowed classes: "
         + ", ".join((*TRIAGE_CLASSES, "ABSTAIN"))
     )
-    try:
-        text, provider = orchestrator._llm_call_with_fallback(json.dumps(observations), directive)
+    def validate_comparison(text: str) -> None:
         result = orchestrator._extract_json_from_response(text)
-        classification = result["attack_class"]
-        confidence = result["confidence"]
-        signals = result["signals"]
-        provider_name = {"groq": "Groq", "gemini": "Gemini"}[provider]
+        classification, confidence, signals = (result[key] for key in ("attack_class", "confidence", "signals"))
         if (classification not in (*TRIAGE_CLASSES, "ABSTAIN") or type(confidence) not in (float, int)
                 or not _number(confidence) or not 0 <= confidence <= 1 or not isinstance(signals, list)
                 or any(not isinstance(signal, str) or signal not in observations for signal in signals)):
             raise ValueError("The model output did not match the comparison format.")
+
+    try:
+        text, provider = orchestrator._llm_call_with_fallback(json.dumps(observations), directive,
+                                                            validate=validate_comparison)
+        validate_comparison(text)
+        result = orchestrator._extract_json_from_response(text)
+        classification, confidence, signals = (result[key] for key in ("attack_class", "confidence", "signals"))
+        provider_name = {"groq": "Groq", "gemini": "Gemini"}[provider]
     except Exception as exc:
         logger.warning("On-demand model comparison unavailable (%s)", type(exc).__name__)
-        return {**row, "explanation": "The configured provider could not return a valid classification."}
+        return {**row, "explanation": "No provider returned a valid classification. The deterministic result is shown below."}
 
     source = f"On-demand triage · {provider_name}"
     if classification == "ABSTAIN":

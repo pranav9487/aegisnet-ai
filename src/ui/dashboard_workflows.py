@@ -38,6 +38,7 @@ from src.ui.incident_evidence import identifier, incident_event, load_rule_catal
 from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
+from src.agents.providers import metrics as provider_metrics
 from src.ui.security_analytics import WINDOWS, load_analytics
 from src.ui.security_history import WINDOWS as HISTORY_WINDOWS, benchmark_trends, incident_trends
 from src.ui.research_report import BENCHMARK_CONFIG, FORMATS as RESEARCH_FORMATS, build_research_report, export_research_report
@@ -268,6 +269,10 @@ def create_workflows() -> Blueprint:
         except ImportError:
             abort(503, description="PDF export requires ReportLab. Install the project requirements or choose JSON.")
         return send_file(BytesIO(content), mimetype=mime, as_attachment=True, download_name=filename)
+
+    @api.get("/provider-status")
+    def provider_status():
+        return jsonify(provider_metrics.snapshot())
 
     @api.get("/analytics")
     def analytics():

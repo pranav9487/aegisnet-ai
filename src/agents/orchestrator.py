@@ -16,15 +16,16 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import re
 import secrets
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, Callable, Dict, List, Optional, TypedDict
 
 from dotenv import load_dotenv
+
+from src.agents.providers import call_gemini as _call_gemini, call_groq as _call_groq, llm_call_with_fallback
 
 load_dotenv()
 
@@ -94,60 +95,16 @@ class AgentSecurityState(TypedDict, total=False):
 # LLM provider helpers
 # ---------------------------------------------------------------------------
 
-def _call_groq(prompt: str, system: str, model: str = "qwen/qwen3.8-27b") -> str:
-    """Call Groq API. Returns raw text response. Raises on failure."""
-    from groq import Groq  # type: ignore
+def _llm_call_with_fallback(
+    prompt: str, system: str, *, validate: Callable[[str], None] | None = None,
+) -> tuple[str, str]:
+    def validate_reply(text: str) -> None:
+        _extract_json_from_response(text)
+        if validate:
+            validate(text)
 
-    api_key = os.getenv("GROQ_API_KEY")
-    if not api_key:
-        raise EnvironmentError("GROQ_API_KEY not set")
-
-    client = Groq(api_key=api_key)
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0,
-        max_tokens=1024,
-    )
-    return response.choices[0].message.content or ""
-
-
-def _call_gemini(prompt: str, system: str) -> str:
-    """Call Gemini Flash API. Returns raw text response. Raises on failure."""
-    import google.generativeai as genai  # type: ignore
-
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise EnvironmentError("GEMINI_API_KEY not set")
-
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(
-        "gemini-1.5-flash",
-        system_instruction=system,
-    )
-    response = model.generate_content(
-        prompt,
-        generation_config={"temperature": 0, "max_output_tokens": 1024},
-    )
-    return response.text or ""
-
-
-def _llm_call_with_fallback(prompt: str, system: str) -> tuple[str, str]:
-    """Try Groq first; fall back to Gemini. Returns (text, provider_name).
-
-    Delegates to validator.llm_call_with_fallback using local _call_groq /
-    _call_gemini wrappers so unit-test mocks on those symbols still work.
-    """
-    from src.agents.validator import llm_call_with_fallback as _router
-
-    providers = [
-        ("groq", lambda p, s: _call_groq(p, s)),
-        ("gemini", lambda p, s: _call_gemini(p, s)),
-    ]
-    return _router(prompt, system, providers=providers)
+    return llm_call_with_fallback(prompt, system, providers=[("groq", _call_groq), ("gemini", _call_gemini)],
+                                  validate=validate_reply)
 
 
 def _extract_json_from_response(text: str) -> Dict[str, Any]:
@@ -155,7 +112,10 @@ def _extract_json_from_response(text: str) -> Dict[str, Any]:
     # Try direct parse first
     stripped = text.strip()
     try:
-        return json.loads(stripped)
+        parsed = json.loads(stripped)
+        if not isinstance(parsed, dict):
+            raise ValueError("Expected a JSON object.")
+        return parsed
     except json.JSONDecodeError:
         pass
 
@@ -175,7 +135,7 @@ def _extract_json_from_response(text: str) -> Dict[str, Any]:
         except json.JSONDecodeError:
             pass
 
-    raise ValueError(f"No valid JSON object found in LLM response: {text[:200]!r}")
+    raise ValueError("No valid JSON object found in LLM response.")
 
 
 # ---------------------------------------------------------------------------
@@ -234,8 +194,12 @@ Produce a JSON triage diagnostic with exactly these fields:
 CRITICAL: attacker_mac MUST be the observed_mac ({attacker_mac!r}), NOT the victim IP or expected_mac.
 Output JSON only."""
 
+    def validate_triage(text: str) -> None:
+        if _extract_json_from_response(text).get("attack_class") not in TRIAGE_CLASSES:
+            raise ValueError("Unknown triage classification.")
+
     try:
-        text, provider = _llm_call_with_fallback(user_prompt, system_prompt)
+        text, provider = _llm_call_with_fallback(user_prompt, system_prompt, validate=validate_triage)
         triage = _extract_json_from_response(text)
     except Exception as exc:
         logger.error("Agent 1 LLM call failed: %s — using deterministic fallback", exc)
