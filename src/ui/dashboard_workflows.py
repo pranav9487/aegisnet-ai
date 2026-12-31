@@ -45,6 +45,7 @@ from src.agents.providers import metrics as provider_metrics
 from src.ui.security_analytics import WINDOWS, load_analytics
 from src.ui.security_history import WINDOWS as HISTORY_WINDOWS, benchmark_trends, incident_trends
 from src.ui.research_report import BENCHMARK_CONFIG, FORMATS as RESEARCH_FORMATS, build_research_report, export_research_report
+from src.ui.threat_forecast import load_forecast
 from src.workload import defense_effectiveness, ipsec_evidence, tunnel_health
 
 MAX_ALERTS = 100
@@ -276,6 +277,11 @@ def create_workflows() -> Blueprint:
     @api.get("/provider-status")
     def provider_status():
         return jsonify(provider_metrics.snapshot())
+
+    @api.get("/threat-forecast")
+    def threat_forecast():
+        config = current_app.config
+        return jsonify(load_forecast(config["EVENTS"], NetworkGraph(config["TOPOLOGY"]), now=time.time()))
 
     @api.get("/analytics")
     def analytics():

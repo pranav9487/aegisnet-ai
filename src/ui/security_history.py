@@ -1,5 +1,6 @@
 """Read historical incident counts and benchmark summaries for both dashboards."""
 from collections import defaultdict
+from collections.abc import Iterator
 from datetime import datetime, timezone
 import json
 import os
@@ -8,7 +9,7 @@ from typing import TypedDict
 
 from src.memory.benchmark_history import BENCHMARKS, Run, read_history, summarize_run
 from src.ui.evaluation_center import evaluation_history
-from src.ui.event_normalizer import read_alert
+from src.ui.event_normalizer import NormalizedAlert, read_alert
 from src.ui.incident_evidence import identifier
 from src.ui.security_analytics import _is_demo, _stamp
 
@@ -28,6 +29,29 @@ class DetectorCount(TypedDict):
     high_critical: int
 
 
+def recorded_alerts(path: Path) -> Iterator[tuple[str, NormalizedAlert]]:
+    """Read a bounded snapshot of complete sensor records and discard demo entries."""
+    with path.open("rb") as stream:
+        remaining = os.fstat(stream.fileno()).st_size
+        while remaining:
+            line = stream.readline(remaining)
+            if not line.endswith(b"\n"):
+                break
+            remaining -= len(line)
+            try:
+                record = json.loads(line)
+            except (ValueError, UnicodeError):
+                continue
+            if not isinstance(record, dict) or record.get("event_type") != "alert" or record.get("source") != "sensor":
+                continue
+            data = record.get("data")
+            if not isinstance(data, dict) or _is_demo(record) or _is_demo(data):
+                continue
+            ref = identifier(data.get("alert_id"))
+            if ref and (alert := read_alert(record)) and _stamp(alert["timestamp"]) is not None:
+                yield ref, alert
+
+
 def incident_trends(path: Path, days: int, *, now: float) -> dict:
     """Read complete, genuine sensor records across the current log within the selected UTC window."""
     if days not in WINDOWS:
@@ -36,34 +60,15 @@ def incident_trends(path: Path, days: int, *, now: float) -> dict:
     incidents: dict[str, tuple[float, str, bool]] = {}
     missing = False
     try:
-        stream = path.open("rb")
+        for ref, alert in recorded_alerts(path):
+            stamp = alert["timestamp"]
+            if not cutoff <= stamp <= now:
+                continue
+            candidate = (stamp, alert["attack_class"], alert["severity"] in ("HIGH", "CRITICAL"))
+            if ref not in incidents or stamp < incidents[ref][0]:
+                incidents[ref] = candidate
     except FileNotFoundError:
         missing = True
-    else:
-        with stream:
-            remaining = os.fstat(stream.fileno()).st_size
-            while remaining:
-                line = stream.readline(remaining)
-                if not line.endswith(b"\n"):
-                    break
-                remaining -= len(line)
-                try:
-                    record = json.loads(line)
-                except (ValueError, UnicodeError):
-                    continue
-                if not isinstance(record, dict) or record.get("event_type") != "alert" or record.get("source") != "sensor":
-                    continue
-                data = record.get("data")
-                if not isinstance(data, dict) or _is_demo(record) or _is_demo(data):
-                    continue
-                ref = identifier(data.get("alert_id"))
-                alert = read_alert(record) if ref else None
-                stamp = _stamp(alert["timestamp"]) if alert else None
-                if stamp is None or not cutoff <= stamp <= now:
-                    continue
-                candidate = (stamp, alert["attack_class"], alert["severity"] in ("HIGH", "CRITICAL"))
-                if ref not in incidents or stamp < incidents[ref][0]:
-                    incidents[ref] = candidate
 
     by_day = defaultdict(lambda: [0, 0])
     by_detector = defaultdict(lambda: [0, 0])

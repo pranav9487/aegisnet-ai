@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Predictive Threat Intelligence
+
+- **What it does** Estimates the chance of at least one recorded sensor alert in a UTC day. It uses recent alert-day frequency and changes from the prior week. Results are available lab-wide, by observed detector class, and by attributed lab source when the history supports a forecast.
+- **How to use it** In either dashboard, open **Analytics → Predictive threat intelligence**, select a forecast scope, and expand **Held-out predictions**. Compare the chronological holdout with the training base rate using Brier score, false alarms, and missed alert days.
+- **Why use it** Check whether recent activity has measurable predictive value on later data. The dashboard labels historical forecasts and withholds probabilities when the training data is insufficient. A day without recorded alerts has unknown sensor coverage. Run `.venv/bin/python -m src.ui.threat_forecast --events logs/aegis_events.jsonl` to export the evaluation as JSON, or `.venv/bin/python -m pytest tests/test_threat_forecast.py -q` to run the forecast tests.
+
 ## Security Incident Timeline and Forensic Playback
 
 - **What it does** Replays a selected incident’s detector alert and linked backend events in timestamp order. Current catalog matches and dry-run previews appear as separately labeled analysis steps. The topology highlights the reported endpoints or configured devices relevant to the current step.
