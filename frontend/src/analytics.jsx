@@ -2,10 +2,11 @@ import React, {useState} from "react";
 import {labels} from "./model.js";
 import {useResource} from "./workflows.jsx";
 import {HistoricalIntelligence} from "./security-history.jsx";
+import {DefenseEffectiveness} from "./defense-effectiveness.jsx";
 import {ResearchReport} from "./research-report.jsx";
 
 const sources = [["live", "Live"], ["replay", "Replay"], ["simulated", "Simulated"], ["ipsec", "IPsec benchmark"],
-  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["history", "History"], ["research-report", "Research report"]];
+  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["effectiveness", "Defense effectiveness"], ["history", "History"], ["research-report", "Research report"]];
 const windows = [[24, "Last 24 hours"], [168, "Last 7 days"], [720, "Last 30 days"]];
 const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3});
 
@@ -49,7 +50,7 @@ function LiveTrend({trend, hours}) {
 export function SecurityAnalytics() {
   const [source, setSource] = useState("live");
   const [hours, setHours] = useState("168");
-  const route = ["history", "research-report"].includes(source) ? null : "analytics?" + new URLSearchParams({source, hours});
+  const route = ["effectiveness", "history", "research-report"].includes(source) ? null : "analytics?" + new URLSearchParams({source, hours});
   const {data, error, reload} = useResource(route, source === "live" ? 15000 : 0);
 
   return <div className="stack">
@@ -72,6 +73,7 @@ export function SecurityAnalytics() {
       {data?.latest_at && <p className="empty">{["ipsec", "response", "tunnel-recovery"].includes(source) ? "Benchmark completed" : "Latest contributing event"} · {new Date(data.latest_at).toISOString()}</p>}
       {data?.notices.map(note => <p className="empty analytics-note" key={note}>{note}</p>)}
     </section>
+    {source === "effectiveness" && <DefenseEffectiveness />}
     {source === "history" && <HistoricalIntelligence />}
     {source === "research-report" && <ResearchReport />}
     {data?.metrics.length > 0 && <div className="metrics workflow-metrics analytics-metrics">

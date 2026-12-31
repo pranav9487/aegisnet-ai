@@ -41,7 +41,7 @@ from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 from src.ui.security_analytics import WINDOWS, load_analytics
 from src.ui.security_history import WINDOWS as HISTORY_WINDOWS, benchmark_trends, incident_trends
 from src.ui.research_report import BENCHMARK_CONFIG, FORMATS as RESEARCH_FORMATS, build_research_report, export_research_report
-from src.workload import ipsec_evidence, tunnel_health
+from src.workload import defense_effectiveness, ipsec_evidence, tunnel_health
 
 MAX_ALERTS = 100
 LOCAL_UI_ORIGINS = {
@@ -473,6 +473,13 @@ def create_workflows() -> Blueprint:
             return jsonify(load_ablation_report(current_app.config["ABLATION"]))
         except FileNotFoundError:
             abort(404, description="Generate the SERA-IDS ablation report to compare individual cases.")
+
+    @api.post("/defense-effectiveness")
+    def verify_defense():
+        try:
+            return jsonify(defense_effectiveness.run_verification())
+        except defense_effectiveness.BenchmarkError as exc:
+            abort(503, description=str(exc))
 
     @api.post("/ipsec-evidence")
     def evidence():

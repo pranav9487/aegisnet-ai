@@ -1,0 +1,15 @@
+# Overlay for the disposable benchmark lab.
+services:
+  target-server:
+    build:
+      target: effectiveness
+
+  test-client:
+    build:
+      context: ..
+      dockerfile: docker/client/Dockerfile
+    command: ["sleep", "infinity"]
+    networks:
+      benchmark:
+        ipv4_address: 172.29.82.66
+        mac_address: "02:42:ac:1d:52:66"

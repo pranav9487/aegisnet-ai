@@ -43,9 +43,12 @@ class BenchmarkError(RuntimeError):
 
 
 class BenchmarkLab:
-    def __init__(self) -> None:
+    def __init__(self, *, overlay: Path | None = None) -> None:
         self.project = f"aegis-ipsec-bench-{secrets.token_hex(6)}"
-        self.command = ["docker", "compose", "--env-file", "/dev/null", "-f", str(COMPOSE_FILE), "-p", self.project]
+        self.command = ["docker", "compose", "--env-file", "/dev/null", "-f", str(COMPOSE_FILE)]
+        if overlay is not None:
+            self.command.extend(["-f", str(overlay)])
+        self.command.extend(["-p", self.project])
 
     def _run(self, args: list[str], *, timeout: int, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
         try:
@@ -117,8 +120,9 @@ class BenchmarkLab:
 
 
 @contextmanager
-def disposable_lab() -> Iterator[BenchmarkLab]:
-    lab = BenchmarkLab()
+def disposable_lab(lab: BenchmarkLab | None = None) -> Iterator[BenchmarkLab]:
+    if lab is None:
+        lab = BenchmarkLab()
     try:
         lab.lifecycle(["up", "-d", "--build"], timeout=600)
         for _ in range(15):
