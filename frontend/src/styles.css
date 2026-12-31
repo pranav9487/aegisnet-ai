@@ -183,3 +183,6 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
 .playback-nodes li { display: grid; gap: .25rem; border: 1px solid currentColor; border-radius: .45rem; padding: .55rem .75rem; }
 .playback-nodes li[data-focused="true"] { border-color: #6ba7ee; box-shadow: inset 0 0 0 1px #6ba7ee; }
 .playback-nodes small, .playback-nodes span { font-size: .8rem; }
+
+.forecast-trend { display: flex; align-items: end; gap: 2px; height: 6rem; }
+.forecast-trend > div { flex: 1; background: #69acd8; min-width: 1px; }

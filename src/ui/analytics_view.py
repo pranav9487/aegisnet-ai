@@ -10,6 +10,8 @@ from src.ui.defense_effectiveness_view import render_defense_effectiveness
 from src.ui.provider_status_view import render_provider_status
 from src.ui.research_report_view import render_research_report
 from src.ui.security_history_view import render_history
+from src.ui.threat_forecast import ROOT
+from src.ui.threat_forecast_view import render_threat_forecast
 from src.ui.security_analytics import IPSEC_REPORT_PATH, RESPONSE_REPORT_PATH, TUNNEL_RECOVERY_REPORT_PATH, load_analytics
 
 _WINDOW_LABELS = {24: "Last 24 hours", 168: "Last 7 days", 720: "Last 30 days"}
@@ -18,14 +20,18 @@ _WINDOW_LABELS = {24: "Last 24 hours", 168: "Last 7 days", 720: "Last 30 days"}
 def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows: Path,
                      failures: Path, class_labels: dict[str, str], ipsec: Path = IPSEC_REPORT_PATH,
                      response: Path = RESPONSE_REPORT_PATH,
-                     tunnel_recovery: Path = TUNNEL_RECOVERY_REPORT_PATH, evaluations: Path | None = None) -> None:
+                     tunnel_recovery: Path = TUNNEL_RECOVERY_REPORT_PATH, evaluations: Path | None = None,
+                     topology: Path = ROOT / "data/topology_graph.json") -> None:
     st.subheader("Security Performance Analytics", anchor="security-performance-analytics")
     sources = {"Live": "live", "Replay": "replay", "Simulated": "simulated",
                "IPsec benchmark": "ipsec", "Defense response benchmark": "response",
                "Tunnel recovery benchmark": "tunnel-recovery", "Defense effectiveness": "effectiveness",
-               "AI provider status": "providers", "History": "history", "Research report": "research-report"}
+               "AI provider status": "providers", "Predictive threat intelligence": "forecast", "History": "history", "Research report": "research-report"}
     selected = st.radio("Analytics source", list(sources), horizontal=True)
     source = sources[selected]
+    if source == "forecast":
+        render_threat_forecast(events, topology, class_labels)
+        return
     if source == "providers":
         render_provider_status()
         return
