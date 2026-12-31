@@ -34,6 +34,8 @@ from src.ui.evaluation_center import evaluation_history, run_evaluation
 from src.ui.event_normalizer import feed_records, normalize_alert, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
+from src.ui.decision_comparison import knowledge_path
+from src.ui.knowledge_workflow import change_knowledge, knowledge_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
@@ -420,6 +422,19 @@ def create_workflows() -> Blueprint:
         else:
             abort(400, description="Choose a comparison mode.")
         return jsonify(asdict(simulate_impact(graph, proposal)))
+
+    @api.get("/sera-knowledge")
+    def list_knowledge():
+        return jsonify(knowledge_snapshot(knowledge_path(), current_app.config["REVIEWS"]))
+
+    @api.post("/sera-knowledge")
+    def update_knowledge():
+        data = request.get_json()
+        try:
+            revision = change_knowledge(knowledge_path(), current_app.config["REVIEWS"], data.get("action"), data)
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        return jsonify(revision=revision)
 
     @api.get("/reviews")
     def reviews():

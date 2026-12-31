@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Self-Improving SERA-IDS Knowledge Base
+
+- **What it does** Turns a saved false-positive decision review into a proposed exclusion for one matching rule. The evaluator compares the current and candidate SERA-IDS shortlists across the labeled synthetic cases, including benign controls. It checks for lost correct classifications and newly recommended non-monitor actions.
+- **How to use it** Open **SERA-IDS Knowledge Base** in React or from the Streamlit sidebar. Choose an eligible false-positive review and rule, then select **Propose revision → Evaluate revision**. Inspect the per-case changes, confirm approval, and select **Approve revision**. Use **Confirm rollback → Roll back revision** to restore the prior rule version or its original indexed definition.
+- **Why use it** Trace a rule change to analyst feedback, evaluate its effect before activation, and compare the same incident again with the approved predicates. Revisions apply to the dashboard SERA-IDS Decision Comparison and use the existing local index and cached MiniLM model. Approval changes predicate evaluation. The feature evaluates catalog guidance offline. Both dashboards use `logs/sera-knowledge.db` by default. For a rehearsal, set `AEGIS_SERA_KNOWLEDGE_FILE` and `AEGIS_REVIEWS_FILE` to the same temporary database paths in both dashboard processes. Run `.venv/bin/python -m pytest tests/test_sera_knowledge.py -q` for the lifecycle checks.
+
 ## AI Provider Reliability and Automatic Failover
 
 - **What it does** Tries Groq first and Gemini second. Timeouts, provider errors, and invalid triage replies trigger failover. When both providers fail, the defender uses its local deterministic logic and the decision comparison still shows its deterministic result.

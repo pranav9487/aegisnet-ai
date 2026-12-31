@@ -41,6 +41,7 @@ from src.ui.defense_impact_view import render_defense_impact
 from src.ui.evaluation_view import render_evaluation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
+from src.ui.knowledge_view import render_knowledge_base
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.incident_report_view import render_report_download
 from src.ui.incident_reports import build_report
@@ -386,6 +387,7 @@ st.caption("Simulation and replay results" if replay_enabled else "Live network 
 with st.sidebar:
     st.header("AegisNet-AI")
     st.markdown("[AI Decision Review](#ai-decision-review)")
+    st.markdown("[SERA-IDS Knowledge Base](#sera-ids-knowledge-base)")
     st.markdown("[Adaptive Anomaly Detection](#adaptive-anomaly-detection)")
     st.markdown("[Multi-Stage Incident Correlation](#incident-correlation)")
     st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
@@ -680,4 +682,5 @@ render_analytics(events=EVENTS_LOG_PATH, detectors=BENCHMARK_PATH, ablation=ABLA
                  workflows=WORKFLOWS_PATH, failures=FAILURE_HISTORY_PATH, class_labels=CLASS_LABELS,
                  ipsec=IPSEC_BENCHMARK_PATH, response=RESPONSE_BENCHMARK_PATH,
                  tunnel_recovery=TUNNEL_RECOVERY_BENCHMARK_PATH, evaluations=EVALUATIONS_PATH)
+render_knowledge_base(REVIEWS_PATH)
 render_evaluation(EVALUATIONS_PATH, _REPO_ROOT / "data" / "raw_rules", CLASS_LABELS)

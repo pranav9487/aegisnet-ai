@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { detectorLabel, labels, samples, sampleTopology, sampleResults, scenarios } from "./model.js";
 import { LiveTopology } from "./topology.jsx";
 import { SecurityAnalytics } from "./analytics.jsx";
+import { SeraKnowledge } from "./sera-knowledge.jsx";
 import { EvaluationCenter } from "./evaluation.jsx";
 
 import { AblationDetails, ActivityLog, Adaptive, Correlation, DefenseWorkflow, Investigation, Recovery, Reviews, Tunnel } from "./workflows.jsx";
@@ -11,7 +12,7 @@ const simulations = ["ARP_POISON_MITM", "TCP_SESSION_HIJACK"];
 const pages = [
   ["Overview", "▦"], ["Incidents", "◎"], ["Topology", "⌘"],
   ["Benchmarks", "▥"], ["Analytics", "▤"], ["Evaluation Center", "▣"], ["Saved Replay", "▷"], ["Adaptive", "≈"],
-  ["Correlation", "↔"], ["Decision Reviews", "✓"], ["Defense Workflow", "⛨"], ["Recovery", "↺"], ["Tunnel", "⇄"]
+  ["Correlation", "↔"], ["Decision Reviews", "✓"], ["SERA-IDS Knowledge Base", "▦"], ["Defense Workflow", "⛨"], ["Recovery", "↺"], ["Tunnel", "⇄"]
 ];
 
 function utc(value) {
@@ -111,6 +112,7 @@ export function Dashboard({
     Adaptive: "Compare live or example traffic with learned limits.",
     Correlation: "Investigate alerts that share an observed source.",
     "Decision Reviews": "Read and export recorded analyst feedback.",
+    "SERA-IDS Knowledge Base": "Evaluate and manage revisions proposed from analyst feedback.",
     "Defense Workflow": "Follow an alert from triage through policy checks, authorization, and recovery.",
     Recovery: "See when the verifier rolls back a simulated policy.",
     Tunnel: "Check the Docker link and inspect IPsec evidence."
@@ -156,7 +158,7 @@ export function Dashboard({
       <header className="topbar"><span>Docker lab</span><span className={"connection " + mode}><i aria-hidden="true"/>{connection}</span></header>
       <div className="content">
         <header className="intro"><div><h1>{page}</h1><p>{subtitle[page]}</p></div>
-          {selectMode && !["Analytics", "Evaluation Center"].includes(page) && <label className="view-picker">Data source<select value={mode} onChange={e => selectMode(e.target.value)}>
+          {selectMode && !["Analytics", "Evaluation Center", "SERA-IDS Knowledge Base"].includes(page) && <label className="view-picker">Data source<select value={mode} onChange={e => selectMode(e.target.value)}>
             <option value="live">Live lab</option><option value="sample">Sample data</option>
           </select></label>}
         </header>
@@ -198,6 +200,7 @@ export function Dashboard({
         {page === "Evaluation Center" && <EvaluationCenter />}
         {page === "Adaptive" && <Adaptive mode={mode} />}
         {page === "Correlation" && <Correlation mode={mode} openIncident={openIncident} />}
+        {page === "SERA-IDS Knowledge Base" && <SeraKnowledge />}
         {page === "Decision Reviews" && <Reviews defaultFeed={mode === "sample" ? "replay" : "live"} />}
         {page === "Defense Workflow" && <DefenseWorkflow />}
         {page === "Recovery" && <Recovery />}
