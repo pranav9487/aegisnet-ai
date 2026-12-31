@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Defense Effectiveness Verification
+
+- **What it does** Runs benign HTTP requests from a protected IPsec client and a test client before, during, and after a temporary MAC-based filter in a disposable Docker lab.
+- **How to use it** Start Docker Desktop. Open **Analytics** in React or **Security Performance Analytics** in Streamlit, select **Defense effectiveness**, and click **Run defense verification**. From the repository root, the same check runs with `.venv/bin/python -m src.workload.defense_effectiveness`. The Docker benchmarks and this check share the disposable subnet, so run them one at a time.
+- **Why use it** Show that the filter dropped test traffic while the protected client received HTTP 200 and ESP counters rose in both directions. The last phase confirms both clients can reach the server after removal. Results cover this HTTP filter and the sampled requests in the disposable lab.
+
 ## Pull request CI
 
 - **What it does** Runs the offline Python test suite with Python 3.11 and builds the React frontend with Node.js 22. The Python tests use local fixtures and temporary storage, so they need no Docker lab, API keys, or downloaded embedding model.

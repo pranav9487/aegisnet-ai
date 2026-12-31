@@ -1,6 +1,7 @@
 """Verify benchmark retention and historical analytics through both dashboards."""
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -56,6 +57,8 @@ def test_incidents_include_old_records_and_filter_replay_and_duplicates(tmp_path
 def test_archives_previous_report_and_repeated_reads_are_read_only(tmp_path, monkeypatch):
     path = tmp_path / "extended.json"
     path.write_text(json.dumps(_saved_detector_report()), encoding="utf-8")
+    legacy_mtime = (NOW - timedelta(days=1)).timestamp()
+    os.utime(path, (legacy_mtime, legacy_mtime))
     initial = benchmark_history.read_history(path, "detectors")
     assert initial[0]["time_source"] == "Report file time"
     assert not (tmp_path / "extended.json.history.db").exists()
