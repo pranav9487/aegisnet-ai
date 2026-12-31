@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 import jsonschema
+
+from src.agents.providers import llm_call_with_fallback as llm_call_with_fallback
 
 logger = logging.getLogger("aegisnet.validator")
 
@@ -155,101 +156,6 @@ def _scan_value(value: Any) -> None:
 
 # ---------------------------------------------------------------------------
 # Provider fallback router
-# ---------------------------------------------------------------------------
-
-# Type alias for an LLM provider callable: (prompt, system) -> str
-LLMProvider = Callable[[str, str], str]
-
-
-def _make_groq_provider(model: str = "llama-3.1-8b-instant") -> LLMProvider:
-    """Return a Groq provider callable."""
-    def _call(prompt: str, system: str) -> str:
-        from groq import Groq  # type: ignore
-
-        api_key = os.getenv("GROQ_API_KEY")
-        if not api_key:
-            raise EnvironmentError("GROQ_API_KEY not set")
-        client = Groq(api_key=api_key)
-        response = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0,
-            max_tokens=1024,
-        )
-        return response.choices[0].message.content or ""
-    return _call
-
-
-def _make_gemini_provider() -> LLMProvider:
-    """Return a Gemini Flash provider callable."""
-    def _call(prompt: str, system: str) -> str:
-        import google.generativeai as genai  # type: ignore
-
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            raise EnvironmentError("GEMINI_API_KEY not set")
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(
-            "gemini-1.5-flash",
-            system_instruction=system,
-        )
-        response = model.generate_content(
-            prompt,
-            generation_config={"temperature": 0, "max_output_tokens": 1024},
-        )
-        return response.text or ""
-    return _call
-
-
-# Default provider chain (Groq first, Gemini fallback)
-_DEFAULT_PROVIDERS: List[Tuple[str, LLMProvider]] = [
-    ("groq", _make_groq_provider()),
-    ("gemini", _make_gemini_provider()),
-]
-
-
-def llm_call_with_fallback(
-    prompt: str,
-    system: str,
-    providers: Optional[List[Tuple[str, LLMProvider]]] = None,
-) -> Tuple[str, str]:
-    """Try each provider in order; return (response_text, provider_name).
-
-    Provider chain default: Groq → Gemini Flash.
-
-    Args:
-        prompt: User-facing prompt content.
-        system: System instruction for the LLM.
-        providers: Optional override for the provider list (for testing).
-
-    Returns:
-        Tuple of (response text, provider name used).
-
-    Raises:
-        RuntimeError: If all providers fail.
-    """
-    chain = providers if providers is not None else _DEFAULT_PROVIDERS
-    errors: List[str] = []
-
-    for name, provider_fn in chain:
-        try:
-            text = provider_fn(prompt, system)
-            logger.info("[PROVIDER] %s responded (len=%d)", name, len(text))
-            return text, name
-        except Exception as exc:
-            logger.warning("[PROVIDER] %s failed: %s", name, exc)
-            errors.append(f"{name}: {exc}")
-
-    raise RuntimeError(
-        f"All LLM providers exhausted. Errors: {'; '.join(errors)}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# Retry router
 # ---------------------------------------------------------------------------
 
 def validate_with_retry(

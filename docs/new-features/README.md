@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## AI Provider Reliability and Automatic Failover
+
+- **What it does** Tries Groq first and Gemini second. Timeouts, provider errors, and invalid triage replies trigger failover. When both providers fail, the defender uses its local deterministic logic and the decision comparison still shows its deterministic result.
+- **How to use it** Set `GROQ_API_KEY` and `GEMINI_API_KEY` in the local `.env`. In either dashboard, open the saved DNS fixture, then choose **Explainable AI Decision Comparison → Run LLM triage**. Open **AI provider status** under Analytics to see the provider, model, latency, reported token totals, invalid replies, and failover counts for that dashboard process.
+- **Why use it** Verify where a decision came from and distinguish rate limits, timeouts, credential failures, and rejected replies. Status is based on actual requests and resets on process restart. Override either model with `GROQ_MODEL` or `GEMINI_MODEL`. Run the credential-free checks with `.venv/bin/python -m pytest tests/test_provider_reliability.py -q`.
+
 ## Defense Effectiveness Verification
 
 - **What it does** Runs benign HTTP requests from a protected IPsec client and a test client before, during, and after a temporary MAC-based filter in a disposable Docker lab.
