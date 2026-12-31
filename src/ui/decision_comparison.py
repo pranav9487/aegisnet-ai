@@ -14,6 +14,7 @@ from src.enforcer.defenses import DEFENSE_CLASSES
 from src.memory.diverse_ranker import FIELD_PATHS, DiverseRanker, extract_metric_value
 from src.memory.experience_store import ExperienceStore, validate_experience_rule
 from src.ui.decision_review_view import preview_summary
+from src.memory.sera_knowledge import DEFAULT_PATH, KnowledgeStore, observations as _observations, query_text, ranking
 from src.ui.incident_evidence import identifier
 from src.ui.replay import preview_replay
 
@@ -73,19 +74,6 @@ def _number(value: object) -> bool:
     return type(value) is bool or type(value) is float and math.isfinite(value)
 
 
-def _observations(raw: dict) -> dict[str, str | int | float | bool]:
-    """Use numeric observations and an allowlisted protocol as model and retrieval inputs."""
-    observations = {}
-    protocol = raw.get("layer4_state", {}).get("protocol")
-    if protocol in ("ARP", "TCP", "UDP", "ICMP"):
-        observations["protocol"] = protocol
-    for key in FIELD_PATHS:
-        value = extract_metric_value(raw, key)
-        if _number(value):
-            observations[key] = value
-    return observations
-
-
 def _on_demand_llm(raw: dict, row: DecisionRow) -> DecisionRow:
     """Request only a classification and cited metric names. The output never enters policy generation."""
     observations = _observations(raw)
@@ -122,16 +110,23 @@ def _on_demand_llm(raw: dict, row: DecisionRow) -> DecisionRow:
             "explanation": f"Model-cited observations · {cited}" if cited else "The model did not cite an input field."}
 
 
-def _shortlist(raw: dict, directory: Path) -> tuple[int, list[dict]]:
+def _index_directory() -> Path:
+    return Path(os.getenv("CHROMA_PERSIST_DIR", ROOT / "data/chromadb")).resolve()
+
+
+def knowledge_path() -> Path:
+    return Path(os.getenv("AEGIS_SERA_KNOWLEDGE_FILE", DEFAULT_PATH))
+
+
+def _shortlist(raw: dict, directory: Path, revisions: dict | None = None) -> tuple[int, list[dict]]:
     ranker = _local_ranker(directory)
-    features = (f"{key.replace('_', ' ')} {value}" if key != "protocol" else value
-                for key, value in _observations(raw).items())
-    pool, shortlist = ranker.retrieve_diverse_rules("Network observation: " + ", ".join(features))
+    pool = ranker.query_pool(query_text(raw))
+    shortlist, matching = ranking(ranker, raw, pool, revisions or {})
     for rule in shortlist:
         validate_experience_rule(rule)
         if not identifier(rule["rule_id"]):
             raise ValueError("Invalid shortlisted rule ID.")
-    retained = {rule["rule_id"] for rule in ranker.filter_by_predicate(raw, shortlist)}
+    retained = {rule["rule_id"] for rule in matching}
     rows = []
     for rule in shortlist:
         conditions = []
@@ -168,8 +163,11 @@ def compare_decisions(alert: dict, scope: str, events: list[dict], *, run_llm: b
     }
     count, candidates = 0, []
     try:
-        directory = Path(os.getenv("CHROMA_PERSIST_DIR", ROOT / "data/chromadb")).resolve()
-        count, candidates = _shortlist(raw, directory)
+        _, active, _ = KnowledgeStore(knowledge_path()).snapshot(include_history=False)
+        directory = _index_directory()
+        count, candidates = _shortlist(raw, directory, active) if active else _shortlist(raw, directory)
+        if active:
+            sera["source"] = "Local experience index with approved revisions"
         winner = next((rule for rule in candidates if rule["retained"]), None)
         if winner:
             sera.update(classification=winner["class"], response=winner["guidance"],
