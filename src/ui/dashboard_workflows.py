@@ -37,6 +37,7 @@ from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.decision_comparison import knowledge_path
 from src.ui.knowledge_workflow import change_knowledge, knowledge_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
+from src.ui.incident_playback import build_playback
 from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
@@ -383,8 +384,16 @@ def create_workflows() -> Blueprint:
 
     @api.get("/investigation/<scope>/<ref>")
     def investigate(scope, ref):
-        _, preview, events, rules, decisions = investigation(scope, ref)
-        return jsonify(rules=rules, preview=public_preview(preview), events=[
+        alert, preview, events, rules, decisions = investigation(scope, ref)
+        origin = {"fixture": "replay", "simulation": "simulated"}.get(scope, "live")
+        report = build_report(alert, origin, ref=ref if scope == "live" else None, rules=rules,
+                              preview=preview, events=events)
+        try:
+            graph = NetworkGraph(current_app.config["TOPOLOGY"]).graph
+            nodes = [dict(data, id=node) for node, data in graph.nodes(data=True)]
+        except (OSError, ValueError, KeyError, TypeError):
+            nodes = []
+        return jsonify(playback=build_playback(report, nodes), rules=rules, preview=public_preview(preview), events=[
             {key: event[key] for key in ("stage", "timestamp", "policy_id", "details", "rule_ids")}
             for event in events
         ], decisions=[{**asdict(decision), "id": decision.decision_id} for decision in decisions])

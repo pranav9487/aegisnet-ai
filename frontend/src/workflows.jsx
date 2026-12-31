@@ -1,3 +1,4 @@
+import { IncidentPlayback } from "./incident-playback.jsx";
 import React, { useEffect, useState, useRef } from "react";
 import { downloadApi, readApi, writeApi } from "./api.js";
 import { detectorLabel, labels, scenarios as replayClasses } from "./model.js";
@@ -332,6 +333,7 @@ export function Investigation({scope, incidentRef, topology}) {
           : <p className="empty">No linked backend outcomes in this feed.</p>}
       </>}
     </Panel>
+    {data?.playback && <IncidentPlayback key={path} playback={data.playback} />}
     {data && <DecisionComparison key={path} scope={scope} incidentRef={incidentRef} />}
     <Impact selection={selection} topology={topology} />
     {data && <Reviews key={path} selection={selection} decisions={data.decisions} defaultFeed={scope === "live" ? "live" : "replay"} />}

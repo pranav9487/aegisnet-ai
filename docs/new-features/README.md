@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Security Incident Timeline and Forensic Playback
+
+- **What it does** Replays a selected incident’s detector alert and linked backend events in timestamp order. Current catalog matches and dry-run previews appear as separately labeled analysis steps. The topology highlights the reported endpoints or configured devices relevant to the current step.
+- **How to use it** Open **Incidents** or **Saved Replay** in React. In Streamlit, select the incident under **Incident Evidence and Recovery** and expand **Security Incident Timeline and Forensic Playback**. Use **Play**, **Pause**, **Previous step**, **Next step**, the position slider, or **Filter by stage**. **Download playback evidence** exports the full redacted snapshot as JSON. In Streamlit, use **Refresh timeline** to reload the selected incident’s evidence. Run `.venv/bin/python -m pytest tests/test_incident_playback.py -q` from the repository root for the playback checks.
+- **Why use it** Walk through what the defender observed and which outcomes the log supports. Recorded timestamps and offsets remain visible during playback. A saved fixture can show rule matches and a dry-run response even when it has no historical enforcement or recovery events.
+
 ## Self-Improving SERA-IDS Knowledge Base
 
 - **What it does** Turns a saved false-positive decision review into a proposed exclusion for one matching rule. The evaluator compares the current and candidate SERA-IDS shortlists across the labeled synthetic cases, including benign controls. It checks for lost correct classifications and newly recommended non-monitor actions.

@@ -174,3 +174,12 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
   .topology-device.server,.topology-device.untrusted { grid-column:2; }
   .topology-device.defender { grid-column:1; }
 }
+
+.playback-seek input { width: 100%; padding: 0; }
+.playback-evidence { display: grid; gap: .5rem; margin: 0; }
+.playback-evidence > div { display: grid; grid-template-columns: minmax(7rem, 1fr) 3fr; gap: .75rem; }
+.playback-evidence dd { margin: 0; overflow-wrap: anywhere; }
+.playback-nodes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .65rem; }
+.playback-nodes li { display: grid; gap: .25rem; border: 1px solid currentColor; border-radius: .45rem; padding: .55rem .75rem; }
+.playback-nodes li[data-focused="true"] { border-color: #6ba7ee; box-shadow: inset 0 0 0 1px #6ba7ee; }
+.playback-nodes small, .playback-nodes span { font-size: .8rem; }
