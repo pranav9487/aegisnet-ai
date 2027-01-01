@@ -1771,3 +1771,21 @@ Unverified gap retained in coverage database: 15.38 seconds
 ```
 
 React and Streamlit each displayed **Capturing**, the session packet count and coverage, and a fresh heartbeat on `eth0`. The existing incident holdout predates the coverage database, so the dashboard withholds a fully covered score for that history.
+
+### Autonomous Defense Confidence Scoring
+
+- [x] Add a shared evidence score to saved defense workflows in both dashboards. Gate simulated action on score, mode, and the existing policy and modeled-impact checks.
+
+**Expected Output**
+
+Both dashboards show the score breakdown. DNS scores 80/100 and waits for approval. UDP scores 100/100 and continues automatically in Autonomous mode. Low confidence, a blocked policy or impact, and changed evidence cannot advance an approval. The offline Python suite and React build pass.
+
+**Actual Output**
+
+```text
+25 passed, 1 warning in 1.77s (confidence and workflow tests)
+315 passed, 2 deselected, 12 warnings in 24.11s (offline suite)
+✓ built in 894ms (React production build)
+```
+
+Browser checks in React and Streamlit showed DNS at **80/100** and **Awaiting approval**. Clicking **Approve simulation** produced **Simulated response kept**. UDP showed **100/100** and kept the simulated response automatically. The API test also withheld approval when removing DNS rule evidence reduced the score to **65/100**.

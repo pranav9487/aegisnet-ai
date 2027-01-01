@@ -10,8 +10,9 @@ from jsonschema import ValidationError
 
 from src.ui.event_normalizer import METRICS, NormalizedAlert, feed_records
 from src.ui.dashboard_workflows import (
-    MAX_ALERTS, SIMULATIONS, create_workflows, feed_alert, public_preview, simulation,
+    MAX_ALERTS, SIMULATIONS, create_workflows, feed_alert, public_preview,
 )
+from src.ui.defense_workflow import simulation
 from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
 
 ROOT = Path(__file__).resolve().parents[2]

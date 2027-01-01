@@ -455,6 +455,20 @@ export function Tunnel({mode}) {
   </div>;
 }
 
+function DefenseConfidence({confidence}) {
+  if (!confidence) return <p className="empty">This run predates evidence scoring.</p>;
+  const {automatic, approval, monitor} = confidence.thresholds;
+  return <section className="stack">
+    <h3>Autonomous defense confidence</h3>
+    <p><strong>Evidence score {confidence.score}/100</strong> · {confidence.band}</p>
+    <p>{automatic}+ automatic simulation eligible · {approval}–{automatic - 1} approval ·
+      {" "}{monitor}–{approval - 1} increase monitoring · Below {monitor} record and reassess.</p>
+    <p className="empty">This heuristic score has no probability calibration. Policy and impact checks still apply.</p>
+    <Table heads={["Factor", "Points", "Evidence"]} rows={confidence.factors.map(row =>
+      [row.label, row.points + "/" + row.maximum, row.evidence])} />
+  </section>;
+}
+
 export function DefenseWorkflow() {
   const [source, setSource] = useState("example");
   const [mode, setMode] = useState("monitor");
@@ -517,6 +531,7 @@ export function DefenseWorkflow() {
         {" · "}{active.scope === "live" ? "Recorded evidence" : "Dry run and simulation"}</p>
       {active.technique && <p>MITRE ATT&CK {active.technique}</p>}
       {active.actions.length > 0 && <p>Proposed actions · {active.actions.map(action => action.replaceAll("_", " ")).join(", ")}</p>}
+      <DefenseConfidence confidence={active.confidence} />
       <Table heads={["Stage", "Outcome", "Evidence"]}
         rows={active.stages.map(stage => [stage.name, stage.outcome, stage.detail || "—"])} />
       {active.impact && <details>

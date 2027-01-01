@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Autonomous Defense Confidence Scoring
+
+- **What it does** Scores saved defense evidence from 0 to 100. The breakdown shows detector evidence (35 points), a same-class symbolic rule match (15), a validated dry-run plan (20), and modeled service impact (30 for low impact, 10 for review). The score uses fixed weights. It has no probability calibration and requires no provider call or live telemetry.
+- **How to use it** Open **Defense Workflow** in React or from the Streamlit sidebar. Choose **DNS spoofing**, **Autonomous**, and **Healthy connection**, then select **Run workflow**. The saved fixture scores **80/100** and offers **Approve simulation**. With the same mode and probe, **UDP flooding** scores **100/100** and runs the simulation automatically.
+- **Why use it** The factor breakdown explains why a proposed response runs, needs approval, or is withheld. Scores of 90–100 are eligible for autonomous simulation only with low modeled impact. Scores of 70–89 require approval. Scores of 40–69 recommend increased monitoring, and lower scores recommend recording the evidence and reassessing. Assisted mode requires approval for eligible simulations. Policy and protected-path checks still apply.
+
 ## Sensor Health and Monitoring Coverage
 
 - **What it does** Records capture-loop heartbeats every five seconds with the interface, session packet count and processing errors. Shows current capture status, coverage over the last 24 hours, and covered and unverified seconds for seven UTC days. Docker restarts the sensor when its process exits.
@@ -111,7 +117,7 @@ The real embedding retrieval test is available separately with `python -m pytest
 ## Autonomous Defense Workflow
 
 - **What it does** Connects detector triage, symbolic rule matching, the existing policy checks, digital twin projections, authorization, and simulated recovery. Each run saves a timeline and its outcome to local history.
-- **How to use it** Open **Defense Workflow** in React. Use **Recorded lab alerts** for **Monitor Only** or choose **Saved examples** to practice the complete workflow. Try **DNS spoofing** in **Assisted** mode, pick **High latency**, run it, and click **Approve simulation**. Try **UDP flooding** in **Autonomous** mode with **Healthy connection** to see a low-impact response proceed automatically.
+- **How to use it** Open **Defense Workflow** in either dashboard. In React, use **Recorded lab alerts** for **Monitor Only** or choose **Saved examples** to practice the complete workflow. Try **DNS spoofing** in **Assisted** mode, pick **High latency**, run it, and click **Approve simulation**. Try **UDP flooding** in **Autonomous** mode with **Healthy connection** to see a low-impact response proceed automatically.
 - **Why use it** Show which evidence supported a decision, when an operator must intervene, and how a simulated rollback restores health. A blocked projection stops the run. A projection requiring review waits for approval. Execution and rollback use in-memory state, and the probes are synthetic.
 
 ## Explainable AI Decision Comparison
