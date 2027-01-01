@@ -9,12 +9,13 @@ export function ThreatForecast() {
   const [selection, setSelection] = useState("lab");
   const row = data?.series.find(item => item.id === selection) ?? data?.series[0];
   const holdout = row?.evaluation;
+  const covered = row?.covered_evaluation;
   const maxAlerts = Math.max(1, ...(row?.trend.map(item => item.alerts) ?? []));
 
   return <section className="card stack">
     <div className="card-heading"><div>
       <h2>Predictive threat intelligence</h2>
-      <p>Estimates the chance that the sensor log will record an alert during a UTC day. Days without a recorded alert have unknown sensor coverage.</p>
+      <p>Estimates the chance that the sensor log will record an alert during a UTC day. See Sensor health for capture coverage.</p>
     </div><button type="button" className="secondary" onClick={reload}>Refresh forecast</button></div>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading forecast…</p>}
@@ -52,6 +53,9 @@ export function ThreatForecast() {
           <div><dt>Brier score / baseline Brier</dt><dd>{holdout.brier.toFixed(3)} / {holdout.baseline_brier.toFixed(3)}</dd></div>
         </dl>
         <p className="empty">Lower Brier scores are better. The baseline uses the same training window’s overall alert-day rate.</p>
+        {covered ? <p>Fully covered holdout · {covered.days} of {holdout.days} days · {covered.misses} missed alert days
+          {" · "}{covered.false_alarms} false alarms · Brier {covered.brier.toFixed(3)} / baseline {covered.baseline_brier.toFixed(3)}.
+          Uses the same historically fitted model.</p> : <p>No held-out UTC day has full recorded sensor coverage.</p>}
         <details><summary>Held-out predictions</summary><div className="table-scroll"><table>
           <thead><tr><th>UTC day</th><th>Estimated chance</th><th>Warning</th><th>Outcome</th></tr></thead>
           <tbody>{row.holdout.map(item => <tr key={item.date}>

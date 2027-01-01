@@ -8,6 +8,7 @@ from statistics import mean
 from time import time
 
 from src.memory.network_graph import NetworkGraph
+from src.sensor.health import coverage_path, covered_seconds, read_segments
 from src.ui.incident_correlation import observed_source
 from src.ui.security_history import DAY, recorded_alerts
 
@@ -73,7 +74,7 @@ def _score(predictions: list[dict], baseline: float) -> dict:
     }
 
 
-def forecast_series(counts: list[int], first_day: int) -> dict:
+def forecast_series(counts: list[int], first_day: int, *, covered_days: frozenset[str] = frozenset()) -> dict:
     """Fit on past days, freeze the fit for the holdout, then refit for the forecast."""
     holdout = max(MIN_TEST, len(counts) // 4)
     split = len(counts) - holdout
@@ -82,7 +83,7 @@ def forecast_series(counts: list[int], first_day: int) -> dict:
         "trend": [{"date": _date(first_day + index), "alerts": count} for index, count in enumerate(counts)],
         "recent_alert_days": None, "prior_alert_days": None,
         "probability": None, "training_days": max(0, split - WARMUP),
-        "holdout_start": None, "evaluation": None, "holdout": [],
+        "holdout_start": None, "evaluation": None, "holdout": [], "covered_evaluation": None,
     }
     if len(counts) >= WARMUP:
         row["recent_alert_days"], row["prior_alert_days"] = _activity(counts, len(counts))
@@ -99,8 +100,10 @@ def forecast_series(counts: list[int], first_day: int) -> dict:
          "probability": _predict(model, counts, index)}
         for index in range(split, len(counts))
     ]
+    covered_predictions = [item for item in predictions if item["date"] in covered_days]
     return {**row, "notice": None, "holdout_start": _date(first_day + split),
             "probability": _predict(_fit(counts, len(counts)), counts, len(counts)),
+            "covered_evaluation": _score(covered_predictions, model[0]) if covered_predictions else None,
             "evaluation": _score(predictions, model[0]), "holdout": predictions}
 
 
@@ -142,8 +145,15 @@ def load_forecast(events: Path, topology: NetworkGraph, *, now: float) -> dict:
             names[device] = topology.graph.nodes[source[0]]["hostname"] or source[0]
             scopes[device][day] += 1
 
+    segments = read_segments(coverage_path(events), first_day * DAY) or []
+    covered_days = frozenset(
+        _date(day) for day in range(first_day, cutoff)
+        if covered_seconds(segments, day * DAY, (day + 1) * DAY) >= DAY
+    )
     series = [
-        {"id": key, "name": names[key], **forecast_series([scopes[key][day] for day in range(first_day, cutoff)], first_day)}
+        {"id": key, "name": names[key], **forecast_series(
+            [scopes[key][day] for day in range(first_day, cutoff)], first_day, covered_days=covered_days,
+        )}
         for key in ("lab", *sorted(names.keys() - {"lab"}))
     ]
     return {"forecast_date": _date(cutoff), "historical": cutoff < today, "threshold": THRESHOLD, "series": series}

@@ -74,6 +74,9 @@ services:
     build:
       context: .
       dockerfile: docker/defender/Dockerfile
+    working_dir: /
+    init: true
+    command: ["python3", "-u", "-m", "src.sensor.packet_engine"]
     network_mode: "service:target-server"
     depends_on:
       - target-server

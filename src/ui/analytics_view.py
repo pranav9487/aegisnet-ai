@@ -10,6 +10,7 @@ from src.ui.defense_effectiveness_view import render_defense_effectiveness
 from src.ui.provider_status_view import render_provider_status
 from src.ui.research_report_view import render_research_report
 from src.ui.security_history_view import render_history
+from src.ui.sensor_health_view import render_sensor_health
 from src.ui.threat_forecast import ROOT
 from src.ui.threat_forecast_view import render_threat_forecast
 from src.ui.security_analytics import IPSEC_REPORT_PATH, RESPONSE_REPORT_PATH, TUNNEL_RECOVERY_REPORT_PATH, load_analytics
@@ -26,9 +27,12 @@ def render_analytics(*, events: Path, detectors: Path, ablation: Path, workflows
     sources = {"Live": "live", "Replay": "replay", "Simulated": "simulated",
                "IPsec benchmark": "ipsec", "Defense response benchmark": "response",
                "Tunnel recovery benchmark": "tunnel-recovery", "Defense effectiveness": "effectiveness",
-               "AI provider status": "providers", "Predictive threat intelligence": "forecast", "History": "history", "Research report": "research-report"}
+               "AI provider status": "providers", "Sensor health": "sensor-health", "Predictive threat intelligence": "forecast", "History": "history", "Research report": "research-report"}
     selected = st.radio("Analytics source", list(sources), horizontal=True)
     source = sources[selected]
+    if source == "sensor-health":
+        render_sensor_health(events)
+        return
     if source == "forecast":
         render_threat_forecast(events, topology, class_labels)
         return

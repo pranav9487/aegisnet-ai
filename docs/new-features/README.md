@@ -10,11 +10,17 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Sensor Health and Monitoring Coverage
+
+- **What it does** Records capture-loop heartbeats every five seconds with the interface, session packet count and processing errors. Shows current capture status, coverage over the last 24 hours, and covered and unverified seconds for seven UTC days. Docker restarts the sensor when its process exits.
+- **How to use it** From the WSL checkout, run `docker compose up -d target-server victim-client blue-ai-defender`. In React choose **Analytics → Sensor health**. In Streamlit choose **Sensor health** under **Security Performance Analytics**. To demonstrate a gap, run `docker compose pause blue-ai-defender`, wait for **Heartbeat stale**, then run `docker compose unpause blue-ai-defender` and wait for **Capturing**.
+- **Why use it** A quiet capture window can still show coverage. Gaps, including historical periods before heartbeats were collected, are unverified. Coverage measures capture-loop activity and does not certify that all packets reached the sensor. **Predictive threat intelligence** also scores the existing holdout separately on UTC days with complete recorded coverage, when available.
+
 ## Predictive Threat Intelligence
 
 - **What it does** Estimates the chance of at least one recorded sensor alert in a UTC day. It uses recent alert-day frequency and changes from the prior week. Results are available lab-wide, by observed detector class, and by attributed lab source when the history supports a forecast.
 - **How to use it** In either dashboard, open **Analytics → Predictive threat intelligence**, select a forecast scope, and expand **Held-out predictions**. Compare the chronological holdout with the training base rate using Brier score, false alarms, and missed alert days.
-- **Why use it** Check whether recent activity has measurable predictive value on later data. The dashboard labels historical forecasts and withholds probabilities when the training data is insufficient. A day without recorded alerts has unknown sensor coverage. Run `.venv/bin/python -m src.ui.threat_forecast --events logs/aegis_events.jsonl` to export the evaluation as JSON, or `.venv/bin/python -m pytest tests/test_threat_forecast.py -q` to run the forecast tests.
+- **Why use it** Check whether recent activity has measurable predictive value on later data. The dashboard labels historical forecasts and withholds probabilities when the training data is insufficient. The separate fully covered holdout score appears when heartbeat evidence spans a complete holdout day. Run `.venv/bin/python -m src.ui.threat_forecast --events logs/aegis_events.jsonl` to export the evaluation as JSON, or `.venv/bin/python -m pytest tests/test_threat_forecast.py -q` to run the forecast tests.
 
 ## Security Incident Timeline and Forensic Playback
 
@@ -185,7 +191,7 @@ See the [main Docker lab verification](ipsec-viva-verification.md) for measured 
 ## Live monitoring and detector metrics
 
 - **What it does** Displays alerts across the seven detector classes with a topology badge, class-specific metrics, and an alert history with ATT&CK tags.
-- **How to use it** Start the passive sensor in the Docker lab and turn **Show replay results** off. Keep **Metric panel** on **Follow latest**, or pick a class and filter **Recent alerts**.
+- **How to use it** Start the Docker defender with Compose and turn **Show replay results** off. Keep **Metric panel** on **Follow latest**, or pick a class and filter **Recent alerts**.
 - **Why use it** You can quickly see which detector fired and inspect the measurement behind the alert. Aggregate flood alerts appear on the node that observed them.
 
 ## SERA-IDS ablation benchmark

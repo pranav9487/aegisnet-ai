@@ -16,7 +16,7 @@ def _percentage(value: float | None) -> str:
 def render_threat_forecast(events: Path, topology: Path, labels: dict[str, str]) -> None:
     st.markdown("#### Predictive threat intelligence")
     st.caption("Estimates the chance that the sensor log will record an alert during a UTC day. "
-               "Days without a recorded alert have unknown sensor coverage.")
+               "See Sensor health for capture coverage.")
     st.button("Refresh forecast")
     try:
         data = load_forecast(events, NetworkGraph(topology), now=time.time())
@@ -54,6 +54,13 @@ def render_threat_forecast(events: Path, topology: Path, labels: dict[str, str])
             {"Measure": "Brier score / baseline Brier", "Result": f"{result['brier']:.3f} / {result['baseline_brier']:.3f}"},
         ])
         st.caption("Lower Brier scores are better. The baseline uses the same training window’s overall alert-day rate.")
+        if covered := row["covered_evaluation"]:
+            st.caption(f"Fully covered holdout · {covered['days']} of {result['days']} days · "
+                       f"{covered['misses']} missed alert days · {covered['false_alarms']} false alarms · "
+                       f"Brier {covered['brier']:.3f} / baseline {covered['baseline_brier']:.3f}. "
+                       "Uses the same historically fitted model.")
+        else:
+            st.caption("No held-out UTC day has full recorded sensor coverage.")
         with st.expander("Held-out predictions"):
             st.dataframe([{
                 "UTC day": item["date"], "Estimated chance": _percentage(item["probability"]),
