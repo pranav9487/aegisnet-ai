@@ -1825,3 +1825,24 @@ Both dashboards display modeled response effects, a side-by-side service-path ta
 ```
 
 Both browsers displayed the UDP caps of 50 and 25 packets/s per configured source and rejected client isolation before projection. Both showed **Review** and **Client reply path is absent from the model** for DNS. The service-path comparison opened in both dashboards. The Python sources also compiled locally with Python 3.11.
+
+### Tamper-Evident Forensic Audit Trail
+
+- [x] Seal redacted incident snapshots through both dashboards and verify their record chains against stored or independently retained checkpoints.
+
+**Expected Output**
+
+Both dashboards verify the same sealed DNS incident. Exported evidence verifies against its checkpoint offline. An edited or reordered record fails verification, a missing tail fails the checkpoint count, and a checkpoint for a different incident seal is rejected. The offline suite and React production build pass.
+
+**Actual Output**
+
+```text
+13 passed, 1 warning in 2.03s (audit and playback tests)
+343 passed, 2 deselected, 12 warnings in 25.64s (offline suite)
+✓ built in 892ms (React production build)
+API external checkpoint: The record chain matches the checkpoint. 5 of 5 records checked
+Offline verifier exit 0 | 5 checked | The record chain matches the checkpoint.
+Offline verifier exit 1 | 4 checked | The record count does not match the checkpoint.
+```
+
+React and Streamlit both displayed **5 of 5 records checked** for the shared DNS seal. The Streamlit test also flagged an edit at record 2. External checkpoint verification passed through the API and offline verifier. The browser upload automation timed out.

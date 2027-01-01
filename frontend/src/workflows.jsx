@@ -344,6 +344,83 @@ function CounterfactualAnalysis({scope, incidentRef}) {
   </Panel>;
 }
 
+function AuditSeal({path, seal}) {
+  const [file, setFile] = useState(null);
+  const [fileError, setFileError] = useState("");
+  const verification = useAction();
+  const route = `${path}/${seal.audit_id}`;
+
+  async function download(format) {
+    setFileError("");
+    try {
+      await downloadApi(`${route}?format=${format}`, `forensic-${format}-${seal.audit_id}.json`);
+    } catch (error) {
+      setFileError(error.message);
+    }
+  }
+
+  async function verify(event) {
+    event.preventDefault();
+    setFileError("");
+    try {
+      if (file && file.size > 2048) throw new Error("Choose a checkpoint JSON file up to 2 KB.");
+      await verification.run(`${route}/verify`, {checkpoint: file ? await file.text() : null});
+    } catch (error) {
+      setFileError(error.message);
+    }
+  }
+
+  const result = verification.result;
+  return <>
+    <p>{seal.incident} · {seal.origin} · {seal.record_count} sealed records</p>
+    <div className="filters">
+      <button type="button" className="secondary" onClick={() => download("bundle")}>Download audit bundle</button>
+      <button type="button" className="secondary" onClick={() => download("checkpoint")}>Download checkpoint</button>
+    </div>
+    <form className="filters" onSubmit={verify}>
+      <label>Previously saved checkpoint (optional)
+        <input type="file" accept=".json,application/json" onChange={event => setFile(event.target.files[0] ?? null)} />
+      </label>
+      <button type="submit" className="secondary" disabled={verification.busy}>Verify audit trail</button>
+    </form>
+    <Status error={fileError || verification.error} busy={verification.busy} pending="Verifying the audit trail…" />
+    {result && <p className={result.valid ? "decision" : "notice"} role={result.valid ? "status" : "alert"}>
+      {result.valid ? "" : "Integrity check failed. "}{result.message}
+      {" · "}{result.basis} · {result.checked} of {result.records} records checked
+      {result.failed_at != null && ` · Record ${result.failed_at}`}
+    </p>}
+    <p className="empty">A stored checkpoint is a local consistency check. A separately kept checkpoint provides independent evidence.</p>
+  </>;
+}
+
+function ForensicAudit({scope, incidentRef}) {
+  const path = `incident-audit/${scope}/${encodeURIComponent(incidentRef)}`;
+  const history = useResource(path);
+  const action = useAction();
+  const [selected, select] = useState("");
+  const seals = history.data?.seals ?? [];
+  const chosen = seals.find(row => row.audit_id === selected) ?? seals[0];
+
+  async function seal() {
+    const result = await action.run(path, {});
+    if (result) {
+      select(result.seal.audit_id);
+      history.reload();
+    }
+  }
+
+  return <Panel title="Tamper-Evident Forensic Audit Trail"
+    subtitle="Seal a redacted incident snapshot. Keep its checkpoint in a separate trusted location to verify the archive later.">
+    <button className="secondary" type="button" disabled={action.busy} onClick={seal}>Seal incident evidence</button>
+    <Status error={history.error || action.error} busy={action.busy} pending="Sealing incident evidence…" />
+    {chosen ? <>
+      <Select label="Audit seal" value={chosen.audit_id} onChange={select}
+        options={seals.map(item => [item.audit_id, `${timestamp(item.sealed_at)} · ${item.audit_id.slice(0, 8)}`])} />
+      <AuditSeal key={chosen.audit_id} path={path} seal={chosen} />
+    </> : history.data && <p className="empty">This incident has no sealed evidence yet.</p>}
+  </Panel>;
+}
+
 export function Investigation({scope, incidentRef, topology}) {
   const path = scope && incidentRef ? `investigation/${scope}/${encodeURIComponent(incidentRef)}` : null;
   const {data, error} = useResource(path);
@@ -364,6 +441,7 @@ export function Investigation({scope, incidentRef, topology}) {
       </>}
     </Panel>
     {data?.playback && <IncidentPlayback key={path} playback={data.playback} />}
+    {data && <ForensicAudit key={path} scope={scope} incidentRef={incidentRef} />}
     {data && <DecisionComparison key={path} scope={scope} incidentRef={incidentRef} />}
     {data && (scope === "fixture" || scope === "simulation") &&
       <CounterfactualAnalysis key={path} scope={scope} incidentRef={incidentRef} />}
