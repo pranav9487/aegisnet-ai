@@ -5,10 +5,11 @@ import {HistoricalIntelligence} from "./security-history.jsx";
 import {DefenseEffectiveness} from "./defense-effectiveness.jsx";
 import {ProviderStatus} from "./provider-status.jsx";
 import {ThreatForecast} from "./threat-forecast.jsx";
+import {SensorHealth} from "./sensor-health.jsx";
 import {ResearchReport} from "./research-report.jsx";
 
 const sources = [["live", "Live"], ["replay", "Replay"], ["simulated", "Simulated"], ["ipsec", "IPsec benchmark"],
-  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["effectiveness", "Defense effectiveness"], ["providers", "AI provider status"], ["forecast", "Predictive threat intelligence"], ["history", "History"], ["research-report", "Research report"]];
+  ["response", "Defense response benchmark"], ["tunnel-recovery", "Tunnel recovery benchmark"], ["effectiveness", "Defense effectiveness"], ["providers", "AI provider status"], ["sensor-health", "Sensor health"], ["forecast", "Predictive threat intelligence"], ["history", "History"], ["research-report", "Research report"]];
 const windows = [[24, "Last 24 hours"], [168, "Last 7 days"], [720, "Last 30 days"]];
 const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3});
 
@@ -52,7 +53,7 @@ function LiveTrend({trend, hours}) {
 export function SecurityAnalytics() {
   const [source, setSource] = useState("live");
   const [hours, setHours] = useState("168");
-  const route = ["effectiveness", "providers", "forecast", "history", "research-report"].includes(source) ? null : "analytics?" + new URLSearchParams({source, hours});
+  const route = ["effectiveness", "providers", "sensor-health", "forecast", "history", "research-report"].includes(source) ? null : "analytics?" + new URLSearchParams({source, hours});
   const {data, error, reload} = useResource(route, source === "live" ? 15000 : 0);
 
   return <div className="stack">
@@ -77,6 +78,7 @@ export function SecurityAnalytics() {
     </section>
     {source === "effectiveness" && <DefenseEffectiveness />}
     {source === "providers" && <ProviderStatus />}
+    {source === "sensor-health" && <SensorHealth />}
     {source === "forecast" && <ThreatForecast />}
     {source === "history" && <HistoricalIntelligence />}
     {source === "research-report" && <ResearchReport />}

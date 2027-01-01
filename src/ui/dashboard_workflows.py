@@ -21,6 +21,7 @@ from src.memory.defense_impact import simulate_impact
 from src.memory.failure_history import DemoFailure, load_demo_failures, save_demo_failure
 from src.memory.network_graph import NetworkGraph
 from src.sensor.adaptive import WARMUP
+from src.sensor.health import coverage_path, sensor_health
 from src.sensor.packet_engine import MAC_FLOOD_THRESHOLD, UDP_RATE_THRESHOLD
 from src.ui.ablation_view import load_ablation_report
 from src.ui.adaptive_view import comparison, example_windows, read_snapshot
@@ -277,6 +278,10 @@ def create_workflows() -> Blueprint:
     @api.get("/provider-status")
     def provider_status():
         return jsonify(provider_metrics.snapshot())
+
+    @api.get("/sensor-health")
+    def capture_health():
+        return jsonify(sensor_health(coverage_path(current_app.config["EVENTS"]), now=time.time()))
 
     @api.get("/threat-forecast")
     def threat_forecast():

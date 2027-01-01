@@ -1748,3 +1748,26 @@ $ npm run build
 ```
 
 Both browser previews showed 4,495 distinct sensor alerts for the same 30-day window. The React PDF download completed, and the Streamlit test exercised the PDF and JSON controls. PDF text extraction confirmed two pages, the incident count, all six benchmark sections, and their evidence labels. The JSON download matched the preview data in the API test.
+
+### Sensor Health and Monitoring Coverage
+
+- [x] Publish passive capture heartbeats and coverage gaps in both dashboards, with Docker restart on process exit and a forecast holdout score for fully covered UTC days.
+
+**Expected Output**
+
+Both dashboards show capture status and covered seconds from the Docker sensor. Benign HTTP returns 200 while the sensor is running and while only the defender is paused. The dashboard API reports a stale heartbeat during the pause and capture after resume. The coverage database retains the gap and Docker restarts the sensor after its process exits. Offline tests and the React build pass.
+
+**Actual Output**
+
+```text
+Live: HTTP 200 packets 2543 -> 2619
+Paused defender: Heartbeat stale | protected request HTTP 200
+Resumed capture: Capturing, today's covered seconds 205.5
+Docker automatic restarts: 0 -> 1 | new session: Capturing
+Unverified gap retained in coverage database: 15.38 seconds
+19 passed, 1 warning in 3.51s (targeted pytest)
+302 passed, 2 deselected, 12 warnings in 20.45s (offline suite)
+✓ built in 1.10s (React production build)
+```
+
+React and Streamlit each displayed **Capturing**, the session packet count and coverage, and a fresh heartbeat on `eth0`. The existing incident holdout predates the coverage database, so the dashboard withholds a fully covered score for that history.

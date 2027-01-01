@@ -248,6 +248,8 @@ class PacketEngine:
             Tuple[int, bytes], Tuple[float, str, str, Dict[str, tuple]]
         ] = collections.OrderedDict()
         self._source_macs: collections.OrderedDict[str, float] = collections.OrderedDict()
+        self.packets_seen = 0
+        self.processing_errors = 0
         self.adaptive = None  # Only installed by the live capture loop.
         self._last_mac_flood_alert = float("-inf")
         self._udp_arrivals: collections.deque[tuple[float, int]] = collections.deque()
@@ -303,6 +305,7 @@ class PacketEngine:
         Called once per captured packet.  Must not raise — exceptions are
         caught and logged so the sniff loop stays alive.
         """
+        self.packets_seen += 1
         try:
             from scapy.layers.l2 import ARP, Ether
             from scapy.layers.inet import ICMP, IP, TCP, UDP
@@ -334,6 +337,7 @@ class PacketEngine:
             if self.adaptive is not None:
                 self.adaptive.record(source_mac, is_udp and pkt[IP].payload.dport == UDP_HEARTBEAT_PORT)
         except Exception as exc:  # pragma: no cover
+            self.processing_errors += 1
             logger.error("process_packet error: %s", exc)
 
     def _check_dns_response(self, ip: Any, udp: Any) -> None:
@@ -812,9 +816,8 @@ def start_sniffing(engine: PacketEngine, iface: str = IFACE) -> None:
     """
     Start the Scapy promiscuous sniff loop.
 
-    This function never returns under normal operation.
-    It is the only function that imports scapy.sniff at module level so that
-    unit tests that mock scapy don't need root privileges.
+    This function never returns under normal operation. Scapy is imported
+    here so unit tests can mock capture without root.
     """
     from scapy.all import sniff
 
@@ -829,13 +832,33 @@ def start_sniffing(engine: PacketEngine, iface: str = IFACE) -> None:
 
     if __package__:
         from .adaptive import AdaptiveMonitor
+        from .health import HEARTBEAT_SECONDS, SensorHeartbeat, live_coverage_path
     else:  # Direct invocation from /src/sensor/packet_engine.py
         from adaptive import AdaptiveMonitor
+        from health import HEARTBEAT_SECONDS, SensorHeartbeat, live_coverage_path
+
+    from scapy.all import conf
 
     monitor = AdaptiveMonitor(UDP_RATE_THRESHOLD, MAC_FLOOD_THRESHOLD)
+    heartbeat = SensorHeartbeat(live_coverage_path(), iface)
     engine.adaptive = monitor
+
+    def started() -> None:
+        monitor.start()
+        heartbeat.publish(engine.packets_seen, engine.processing_errors)
+
     try:
-        sniff(iface=iface, prn=engine.process_packet, store=False, started_callback=monitor.start)
+        # Keep the same capture socket and detector state across timed windows.
+        # A stalled receive or callback cannot report a completed window.
+        with conf.L2listen(iface=iface, promisc=True) as capture:
+            callback = started
+            while not capture.closed:
+                sniff(opened_socket=capture, prn=engine.process_packet, store=False,
+                      timeout=HEARTBEAT_SECONDS, started_callback=callback, chainCC=True)
+                if not capture.closed:
+                    heartbeat.publish(engine.packets_seen, engine.processing_errors)
+                callback = None
+        raise OSError("Passive capture socket closed")
     finally:
         engine.adaptive = None
         monitor.stop()

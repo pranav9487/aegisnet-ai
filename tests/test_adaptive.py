@@ -83,13 +83,24 @@ def test_windows_are_complete_private_and_reset_after_a_clock_gap(tmp_path, monk
 
 def test_only_live_capture_starts_and_stops_observation(monkeypatch):
     from scapy import all as scapy
+    from src.sensor import health
+
     monitor = Mock()
     monkeypatch.setattr(adaptive, "AdaptiveMonitor", Mock(return_value=monitor))
     engine = packet_engine.PacketEngine(alert_callback=Mock())
     assert engine.adaptive is None
 
-    def capture(*, iface, prn, store, started_callback):
-        assert not store and prn == engine.process_packet
+    socket = Mock(closed=False)
+    from unittest.mock import MagicMock
+    listener = MagicMock()
+    listener.__enter__.return_value = socket
+    monkeypatch.setattr(scapy.conf, "L2listen", Mock(return_value=listener))
+    heartbeat = Mock()
+    monkeypatch.setattr(health, "SensorHeartbeat", Mock(return_value=heartbeat))
+
+    def capture(*, opened_socket, prn, store, started_callback, timeout, chainCC):
+        assert opened_socket is socket and not store and prn == engine.process_packet
+        assert timeout == health.HEARTBEAT_SECONDS and chainCC
         started_callback()
         assert engine.adaptive is monitor
         raise OSError("Interface stopped")
@@ -98,6 +109,7 @@ def test_only_live_capture_starts_and_stops_observation(monkeypatch):
     with pytest.raises(OSError, match="Interface stopped"):
         packet_engine.start_sniffing(engine)
     monitor.start.assert_called_once()
+    heartbeat.publish.assert_called_once_with(0, 0)
     monitor.stop.assert_called_once()
     assert engine.adaptive is None
     engine._alert_callback.assert_not_called()
