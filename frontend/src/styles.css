@@ -186,3 +186,18 @@ textarea { background:#101925; color:#eef4ff; border:1px solid #3a4a60; border-r
 
 .forecast-trend { display: flex; align-items: end; gap: 2px; height: 6rem; }
 .forecast-trend > div { flex: 1; background: #69acd8; min-width: 1px; }
+
+.risk-value { font-size:.84rem; font-weight:700; }
+.topology-device.risk-none { box-shadow:inset 4px 0 #8395a9; }
+.topology-device.risk-low { box-shadow:inset 4px 0 #62c5a0; }
+.topology-device.risk-elevated { box-shadow:inset 4px 0 #efbb65; }
+.topology-device.risk-high { box-shadow:inset 4px 0 #ff8798; }
+.risk-elevated .risk-value { color:#ffe0a6; }
+.risk-high .risk-value { color:#ffc4ca; }
+.risk-low .risk-value { color:#b0f2ca; }
+.risk-none .risk-value { color:#b8c9db; }
+.risk-toggle { display:flex; flex-direction:row; align-items:center; gap:8px; }
+.risk-trend { display:grid; gap:6px; }
+.risk-trend-row { display:grid; grid-template-columns:110px minmax(32px,1fr) 56px; gap:10px; align-items:center; }
+.risk-trend-row time { font-size:.82rem; color:var(--sub); }
+.risk-trend-row meter { width:100%; height:1rem; }

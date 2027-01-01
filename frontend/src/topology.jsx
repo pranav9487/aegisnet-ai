@@ -15,6 +15,10 @@ const sampleEvidence = {
   isolation: ["IPv4 input"]
 };
 
+export function riskClass(level) {
+  return {"No recent evidence": "none", Low: "low", Elevated: "elevated", High: "high"}[level] ?? "none";
+}
+
 function stateColor(state) {
   if (green.includes(state)) return "healthy";
   if (red.includes(state)) return "offline";
@@ -22,7 +26,7 @@ function stateColor(state) {
   return "unknown";
 }
 
-function TopologyMap({nodes, edges, selected, select, protectedPath}) {
+export function TopologyMap({nodes, edges, selected, select, protectedPath, risk = false}) {
   const map = useRef(null);
   const canvas = useRef(null);
   const buttons = useRef(new Map());
@@ -78,15 +82,16 @@ function TopologyMap({nodes, edges, selected, select, protectedPath}) {
     <canvas ref={canvas} aria-hidden="true"/>
     {nodes.map(node => <button type="button" key={node.id}
       ref={button => { if (button) buttons.current.set(node.id, button); else buttons.current.delete(node.id); }}
-      className={"topology-device " + node.role.toLowerCase()}
+      className={"topology-device " + node.role.toLowerCase() + (risk ? " risk-" + riskClass(node.level) : "")}
       aria-pressed={selected === node.id} onClick={() => select(node.id)}>
       <span className="node-role">{node.role}</span>
       <strong>{node.hostname}</strong>
-      <span className={"topology-health " + stateColor(node.health)}>{node.health}</span>
-      <span className="topology-flags">
+      {risk ? <span className="risk-value">{node.score}/100 · {node.level}</span>
+        : <span className={"topology-health " + stateColor(node.health)}>{node.health}</span>}
+      {!risk && <span className="topology-flags">
         {node.alert && <span className="topology-health pending">Suspicious</span>}
         {node.isolation?.length > 0 && <span className="topology-health isolated">Isolated</span>}
-      </span>
+      </span>}
     </button>)}
   </div>;
 }

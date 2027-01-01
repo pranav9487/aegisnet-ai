@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AegisNet Network Risk v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "source", "phase", "hours", "as_of", "feed", "overall", "nodes", "edges", "unattributed", "trend"],
+  "properties": {
+    "version": {"const": 1},
+    "source": {"enum": ["saved", "recorded"]},
+    "phase": {"enum": ["observed", "modeled"]},
+    "hours": {"enum": [24, 168]},
+    "as_of": {"type": "string", "format": "date-time"},
+    "feed": {"enum": ["Saved fixtures", "Recent event log", "Waiting for event log"]},
+    "overall": {"$ref": "#/definitions/score"},
+    "nodes": {"type": "array", "items": {"$ref": "#/definitions/row"}},
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["src", "dst", "label"],
+        "additionalProperties": false,
+        "properties": {"src": {"type": "string"}, "dst": {"type": "string"}, "label": {"type": "string"}}
+      }
+    },
+    "unattributed": {"$ref": "#/definitions/row"},
+    "trend": {"type": "array", "minItems": 7, "maxItems": 7, "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "overall", "scores"],
+      "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "overall": {"$ref": "#/definitions/score"},
+        "scores": {"type": "object", "additionalProperties": {"$ref": "#/definitions/score"}}
+      }
+    }}
+  },
+  "definitions": {
+    "score": {"type": "integer", "minimum": 0, "maximum": 100},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "hostname", "role", "score", "level", "count", "incidents"],
+      "properties": {
+        "id": {"type": "string"}, "hostname": {"type": "string"}, "role": {"type": "string"},
+        "score": {"$ref": "#/definitions/score"},
+        "level": {"enum": ["No recent evidence", "Low", "Elevated", "High"]},
+        "count": {"type": "integer", "minimum": 0},
+        "incidents": {"type": "array", "maxItems": 20, "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ref", "fixture", "attack_class", "severity", "at", "attribution", "response", "points", "counted"],
+          "properties": {
+            "ref": {"type": "string"}, "fixture": {"type": ["string", "null"]},
+            "attack_class": {"type": "string"}, "severity": {"type": "string"},
+            "at": {"type": "string", "format": "date-time"}, "attribution": {"type": "string"},
+            "response": {"enum": ["No confirmed containment", "Recorded isolation and passing probe", "Simulated containment"]},
+            "points": {"type": "number", "minimum": 0, "maximum": 100}, "counted": {"type": "boolean"}
+          }
+        }}
+      }
+    }
+  }
+}

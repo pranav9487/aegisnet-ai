@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { detectorLabel, labels, samples, sampleTopology, sampleResults, scenarios } from "./model.js";
-import { LiveTopology } from "./topology.jsx";
+import { NetworkTopology } from "./network-risk.jsx";
 import { SecurityAnalytics } from "./analytics.jsx";
 import { SeraKnowledge } from "./sera-knowledge.jsx";
 import { EvaluationCenter } from "./evaluation.jsx";
@@ -194,7 +194,7 @@ export function Dashboard({
         </div>
           <Investigation scope={mode === "live" && selected ? "live" : null} incidentRef={selected?.id} topology={topology} />
         </div>}
-        {page === "Topology" && <LiveTopology inventory={topology} alerts={alerts} mode={mode} openIncident={openIncident} />}
+        {page === "Topology" && <NetworkTopology inventory={topology} alerts={alerts} mode={mode} openIncident={openIncident} />}
         {page === "Benchmarks" && <div className="stack"><Benchmarks results={results} />{mode === "live" && <AblationDetails />}</div>}
         {page === "Analytics" && <SecurityAnalytics />}
         {page === "Evaluation Center" && <EvaluationCenter />}

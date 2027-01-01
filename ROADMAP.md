@@ -1789,3 +1789,21 @@ Both dashboards show the score breakdown. DNS scores 80/100 and waits for approv
 ```
 
 Browser checks in React and Streamlit showed DNS at **80/100** and **Awaiting approval**. Clicking **Approve simulation** produced **Simulated response kept**. UDP showed **100/100** and kept the simulated response automatically. The API test also withheld approval when removing DNS rule evidence reduced the score to **65/100**.
+
+### Network-Wide Security Risk Heatmap
+
+- [x] Add device scores, unattributed activity, time trends, and incident evidence to both topology dashboards. Keep saved, simulated, and recorded evidence distinguishable.
+
+**Expected Output**
+
+Both dashboards show 80/100 for the saved attributed device and 53/100 for unattributed flood evidence. The simulated DNS response reduces the device score to 67/100 without changing the flood score. Recorded mode excludes replay history and only adjusts an attributed alert after matching isolation and an active passing probe. Offline Python tests and the production React build pass.
+
+**Actual Output**
+
+```text
+11 passed, 1 warning in 1.03s (risk and topology tests)
+320 passed, 2 deselected, 12 warnings in 23.46s (offline suite)
+✓ built in 1.07s (React production build)
+```
+
+Browser checks in React and Streamlit showed `red-attacker` changing from **80/100** to **67/100** with **Simulated response** displayed. **Unattributed activity** stayed at **53/100** for the saved MAC and UDP flood cases. Both dashboards also loaded Recorded lab alerts. Linked verification, wrong-target and simulated probe rejection, and rollback behavior were tested with saved event records.

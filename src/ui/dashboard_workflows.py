@@ -33,6 +33,7 @@ from src.ui.evaluation_center import evaluation_history, run_evaluation
 from src.ui.event_normalizer import feed_records, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
+from src.ui.network_risk import WINDOW_HOURS, network_risk
 from src.ui.decision_comparison import knowledge_path
 from src.ui.knowledge_workflow import change_knowledge, knowledge_snapshot
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
@@ -287,6 +288,19 @@ def create_workflows() -> Blueprint:
                                 response=config["RESPONSE_BENCHMARK"],
                                 tunnel_recovery=config["TUNNEL_RECOVERY_BENCHMARK"])
         return jsonify(source=source, **result)
+
+    @api.get("/topology/risk")
+    def risk_heatmap():
+        source = request.args.get("source", "saved")
+        phase = request.args.get("phase", "observed")
+        hours = request.args.get("hours", "24")
+        if (source not in ("saved", "recorded") or phase not in ("observed", "modeled")
+                or hours not in {str(window) for window in WINDOW_HOURS}
+                or source == "recorded" and phase == "modeled"):
+            abort(400, description="Choose a supported risk source, window and view.")
+        config = current_app.config
+        return jsonify(network_risk(config["EVENTS"], NetworkGraph(config["TOPOLOGY"]),
+                                    source=source, hours=int(hours), phase=phase, now=time.time()))
 
     @api.get("/topology/live")
     def live_topology():

@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from src.ui.event_normalizer import read_alert, tail_records
+from src.ui.network_risk_view import render_network_risk
 
 st.set_page_config(page_title="AegisNet-AI | Topology", layout="wide")
 
@@ -259,6 +260,7 @@ defended_mode = STATE == "defended"
 # HEADER SECTION
 # ======================================================================
 st.title("🛡️ AegisNet-AI — Live Network Topology")
+render_network_risk(Path(EVENTS_FILE), ROOT / "data/topology_graph.json")
 label, desc = STATUS_LABEL.get(STATE, STATUS_LABEL["normal"])
 if STATE == "sensor_alert":
     alert = st.session_state.latest_sensor
@@ -358,11 +360,12 @@ def render_console() -> str:
         f'<div style="color:{LEVEL_COLOR.get(lvl, "#E5E7EB")};white-space:pre-wrap;margin-bottom:3px;line-height:1.4;">{escape(str(text))}</div>'
         for lvl, text in st.session_state.logs[-200:]
     )
+    idle = '<span style="color:#4B5563">-- console idle --</span>'
     return (
         f'<div style="background:#0B0F19;border:1px solid #1F2937;border-radius:10px;'
         f'padding:14px;height:368px;overflow-y:auto;font-family:ui-monospace,Menlo,Consolas,monospace;'
         f'font-size:12px;display:flex;flex-direction:column;">'
-        f'{rows if rows else "<span style=\'color:#4B5563\'>-- console idle --</span>"}'
+        f"{rows or idle}"
         f'</div>'
     )
 
