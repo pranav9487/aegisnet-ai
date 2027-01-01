@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AegisNet Forensic Audit v1",
+  "oneOf": [
+    {"$ref": "#/definitions/bundle"},
+    {"$ref": "#/definitions/checkpoint"}
+  ],
+  "definitions": {
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "audit_id", "record_count", "head"],
+      "properties": {
+        "version": {"const": 1},
+        "audit_id": {"$ref": "#/definitions/id"},
+        "record_count": {"type": "integer", "minimum": 2, "maximum": 105},
+        "head": {"$ref": "#/definitions/digest"}
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "audit_id", "records"],
+      "properties": {
+        "version": {"const": 1},
+        "audit_id": {"$ref": "#/definitions/id"},
+        "records": {
+          "type": "array", "minItems": 2, "maxItems": 105,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seq", "previous", "digest", "kind", "evidence"],
+            "properties": {
+              "seq": {"type": "integer", "minimum": 1, "maximum": 105},
+              "previous": {"$ref": "#/definitions/digest"},
+              "digest": {"$ref": "#/definitions/digest"},
+              "kind": {"enum": ["manifest", "alert", "triage", "policy", "policy_validated", "enforcement", "health_check", "rollback", "catalog", "dry_run", "outcome"]},
+              "evidence": {"type": "object"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

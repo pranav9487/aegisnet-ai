@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Tamper-Evident Forensic Audit Trail
+
+- **What it does** Seals a timestamped snapshot of the selected incident’s redacted evidence. SHA-256 links the alert, available recorded events, catalog match, dry run, and outcome in order. Verification identifies changed, missing, or reordered records.
+- **How to use it** Open a saved incident in either dashboard and select **Seal incident evidence**. Download the audit bundle and its checkpoint. Keep the checkpoint separately in a trusted location. To recheck, select the same seal, attach the previously saved checkpoint, and click **Verify audit trail**.
+- **Why use it** Check that exported evidence matches the copy sealed for review. A stored checkpoint checks local consistency. A separately retained checkpoint supplies an independent reference. Seals capture the evidence available when you click and preserve its live, replay, or simulated labels.
+
 ## Counterfactual AI Decision Analysis
 
 - **What it does** Compares the monitor-only baseline, the defender’s current dry-run proposal, and applicable alternatives for one saved incident. Each row shows the proposed action, safety verdict, and modeled effect. Expand **Compare projected paths** for the service-path matrix.

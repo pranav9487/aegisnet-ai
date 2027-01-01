@@ -32,6 +32,10 @@ from src.ui.defense_workflow import (
 )
 from src.ui.evaluation_center import evaluation_history, run_evaluation
 from src.ui.event_normalizer import feed_records, read_alert
+from src.ui.forensic_audit import (
+    MAX_CHECKPOINT_BYTES, audit_path, export_json, load_archive, parse_checkpoint,
+    recent_seals, save_seal, verify_archive,
+)
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.network_risk import WINDOW_HOURS, network_risk
@@ -154,6 +158,8 @@ def create_workflows() -> Blueprint:
     @api.before_request
     def guard_json_actions():
         if request.method == "POST":
+            if request.endpoint == "workflows.verify_audit_seal":
+                request.max_content_length = MAX_CHECKPOINT_BYTES * 4
             if not request.is_json:
                 abort(415, description="Send a JSON request.")
             origin = request.headers.get("Origin")
@@ -378,6 +384,53 @@ def create_workflows() -> Blueprint:
                         for stage in case.stages]}
             for case in cases
         ])
+
+    def audit_selection(scope: str, ref: str) -> Path:
+        if not ((scope == "fixture" and ref in REPLAY_CLASSES) or (scope == "simulation" and ref in SIMULATIONS)
+                or (scope == "live" and identifier(ref))):
+            abort(404, description="Choose an incident to audit.")
+        return audit_path(current_app.config["EVENTS"])
+
+    def selected_audit(scope: str, ref: str, audit_id: str):
+        archive = load_archive(audit_selection(scope, ref), scope, ref, audit_id)
+        if archive is None:
+            abort(404, description="The selected audit seal was not found.")
+        return archive
+
+    @api.route("/incident-audit/<scope>/<ref>", methods=["GET", "POST"])
+    def incident_audit(scope: str, ref: str):
+        path = audit_selection(scope, ref)
+        if request.method == "GET":
+            return jsonify(seals=recent_seals(path, scope, ref))
+        alert, preview, events, rules, _ = investigation(scope, ref)
+        origin = {"fixture": "replay", "simulation": "simulated"}.get(scope, "live")
+        report = build_report(alert, origin, ref=ref if scope == "live" else None,
+                              rules=rules, preview=preview, events=events)
+        return jsonify(seal=save_seal(path, scope, ref, report)), 201
+
+    @api.get("/incident-audit/<scope>/<ref>/<audit_id>")
+    def export_audit_seal(scope: str, ref: str, audit_id: str):
+        archive = selected_audit(scope, ref, audit_id)
+        kind = request.args.get("format", "bundle")
+        if kind not in ("bundle", "checkpoint"):
+            abort(400, description="Choose an audit bundle or checkpoint.")
+        return send_file(BytesIO(export_json(archive[kind])), mimetype="application/json", as_attachment=True,
+                         download_name=f"forensic-{kind}-{audit_id}.json")
+
+    @api.post("/incident-audit/<scope>/<ref>/<audit_id>/verify")
+    def verify_audit_seal(scope: str, ref: str, audit_id: str):
+        archive = selected_audit(scope, ref, audit_id)
+        raw_checkpoint = request.get_json().get("checkpoint")
+        checkpoint = None
+        if raw_checkpoint is not None:
+            if not isinstance(raw_checkpoint, str):
+                abort(400, description="Provide a checkpoint JSON file.")
+            try:
+                checkpoint = parse_checkpoint(raw_checkpoint.encode("utf-8"))
+            except (UnicodeError, ValueError) as exc:
+                abort(400, description=str(exc))
+        return jsonify(audit_id=audit_id, basis="External checkpoint" if checkpoint else "Stored checkpoint",
+                       **verify_archive(archive, checkpoint))
 
     @api.get("/incident-report/<scope>/<ref>")
     def incident_report(scope: str, ref: str):

@@ -43,6 +43,7 @@ from src.ui.defense_workflow_view import render_defense_workflow
 from src.ui.evaluation_view import render_evaluation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
+from src.ui.forensic_audit_view import render_forensic_audit
 from src.ui.knowledge_view import render_knowledge_base
 from src.ui.incident_evidence import identifier, incident_event, load_rule_catalog, matching_rules, related_events
 from src.ui.incident_report_view import render_report_download
@@ -545,6 +546,10 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
                 st.code(plan, language=None)
 
     render_playback(build_playback(report, load_topology().get("nodes", [])))
+    audit_scope = {"replay": "fixture", "simulated": "simulation"}.get(report_origin, "live")
+    audit_ref = alert["attack_class"] if replay_enabled else ref
+    if audit_ref:
+        render_forensic_audit(EVENTS_LOG_PATH, audit_scope, audit_ref, report)
     render_decision_comparison(alert, {"replay": "fixture", "simulated": "simulation"}.get(report_origin, "live"),
                                events, CLASS_LABELS)
     if replay_enabled:
