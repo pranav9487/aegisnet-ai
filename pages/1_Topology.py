@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from src.ui.event_normalizer import read_alert, tail_records
+from src.ui.network_risk_view import render_network_risk
 
 st.set_page_config(page_title="AegisNet-AI | Topology", layout="wide")
 
@@ -259,6 +260,7 @@ defended_mode = STATE == "defended"
 # HEADER SECTION
 # ======================================================================
 st.title("🛡️ AegisNet-AI — Live Network Topology")
+render_network_risk(Path(EVENTS_FILE), ROOT / "data/topology_graph.json")
 label, desc = STATUS_LABEL.get(STATE, STATUS_LABEL["normal"])
 if STATE == "sensor_alert":
     alert = st.session_state.latest_sensor

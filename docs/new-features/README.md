@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Network-Wide Security Risk Heatmap
+
+- **What it does** Colors inventory devices by severity-weighted recent incident evidence. Select a device or **Unattributed activity** to see its trend, contributing incidents, and recorded response evidence. Overall risk is the highest score across those rows.
+- **How to use it** In React, open **Topology → Risk heatmap**. In Streamlit, open **Topology** from the sidebar. Keep **Saved incidents** and the **24 hours** window for the demo. Select `red-attacker` and compare **80/100** with **67/100** after turning on **Show simulated DNS containment**. Unattributed flood activity stays at **53/100**.
+- **Why use it** See which device the evidence points to, which alerts lack a reliable source match, and how a response affects the score. **Recorded lab alerts** reads the local event log. A zero score can reflect missing or expired evidence. The saved containment toggle changes the example only.
+
 ## Autonomous Defense Confidence Scoring
 
 - **What it does** Scores saved defense evidence from 0 to 100. The breakdown shows detector evidence (35 points), a same-class symbolic rule match (15), a validated dry-run plan (20), and modeled service impact (30 for low impact, 10 for review). The score uses fixed weights. It has no probability calibration and requires no provider call or live telemetry.
