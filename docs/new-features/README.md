@@ -10,6 +10,12 @@ Open the [SOC dashboard](http://localhost:8501). The saved fixtures work with th
 
 For a suggested presentation order and the measured Docker results, open the [step-by-step viva walkthrough](viva-walkthrough.md).
 
+## Counterfactual AI Decision Analysis
+
+- **What it does** Compares the monitor-only baseline, the defender’s current dry-run proposal, and applicable alternatives for one saved incident. Each row shows the proposed action, safety verdict, and modeled effect. Expand **Compare projected paths** for the service-path matrix.
+- **How to use it** In React, open **Saved Replay**, pick **UDP flooding**, then click **Preview response → Compare responses**. In Streamlit, choose **UDP flooding** under **Docker detector simulation**, load the saved fixture with **Simulate attack**, and click **Compare responses** in the evidence view. The 50 and 25 packets/s caps have the same modeled path effect. Switch to **DNS spoofing** to see a case where the topology cannot determine the outcome.
+- **Why use it** See whether a more restrictive response has a demonstrated benefit in the model. The analysis rejects protected-client isolation and explains when a response lacks source evidence or covers the wrong endpoint. These dry-run projections need no model-provider credentials and provide no measured recovery or availability result.
+
 ## Network-Wide Security Risk Heatmap
 
 - **What it does** Colors inventory devices by severity-weighted recent incident evidence. Select a device or **Unattributed activity** to see its trend, contributing incidents, and recorded response evidence. Overall risk is the highest score across those rows.

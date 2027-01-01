@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AegisNet Counterfactual Decision Analysis v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "incident_id", "attack_class", "source", "outcome_basis", "preferred", "recommendation", "responses"],
+  "properties": {
+    "version": {"const": 1},
+    "incident_id": {"type": "string"},
+    "attack_class": {"type": "string"},
+    "source": {"enum": ["Saved fixture", "In-memory detector observation"]},
+    "outcome_basis": {"const": "Topology projection"},
+    "preferred": {"type": ["string", "null"]},
+    "recommendation": {"type": "string"},
+    "responses": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "safety", "effect", "reason", "actions", "paths"],
+        "properties": {
+          "id": {"enum": ["baseline", "defender", "source_mac", "tighter_rate", "protected_client"]},
+          "name": {"type": "string"},
+          "safety": {"enum": ["Low impact", "Review", "Rejected", "Unavailable"]},
+          "effect": {"type": "string"},
+          "reason": {"type": "string"},
+          "actions": {"type": "array", "items": {"type": "string"}},
+          "paths": {"type": "array", "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "before", "after"],
+            "properties": {"name": {"type": "string"}, "before": {"type": "string"}, "after": {"type": "string"}}
+          }}
+        }
+      }
+    }
+  }
+}

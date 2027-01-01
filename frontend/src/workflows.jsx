@@ -314,6 +314,36 @@ function DecisionComparison({scope, incidentRef}) {
   </Panel>;
 }
 
+function CounterfactualAnalysis({scope, incidentRef}) {
+  const [requested, request] = useState(false);
+  const route = requested ? `counterfactual/${scope}/${encodeURIComponent(incidentRef)}` : null;
+  const {data, error, reload} = useResource(route);
+  const responses = data?.responses ?? [];
+  const possiblePaths = responses[0]?.paths ?? [];
+  const busy = requested && !data && !error;
+  return <Panel title="Counterfactual AI Decision Analysis"
+    subtitle="Compare defensive responses against the same saved incident using the lab topology.">
+    <button type="button" className="secondary" disabled={busy} onClick={() => requested ? reload() : request(true)}>
+      Compare responses
+    </button>
+    <Status error={error} busy={busy} pending="Comparing saved responses…" />
+    {data && <>
+      <p>{data.incident_id} · {data.source} · {data.outcome_basis}</p>
+      <p>{data.recommendation}</p>
+      <Table heads={["Response", "Safety", "Projected effect", "Actions", "Evidence"]}
+        rows={responses.map(row => [row.name, row.safety, row.effect, row.actions.join(" · ") || "—", row.reason])} />
+      <details>
+        <summary>Compare projected paths</summary>
+        {possiblePaths.length ? <Table heads={["Service path", ...responses.map(row => row.name)]}
+          rows={possiblePaths.map(path => [path.name, ...responses.map(row =>
+            row.paths.find(item => item.name === path.name)?.after ?? "—")])} />
+          : <p>The baseline topology has no modeled paths for this comparison.</p>}
+      </details>
+      <p className="empty">Saved inputs have no recorded containment or recovery outcome. All paths shown here are projections.</p>
+    </>}
+  </Panel>;
+}
+
 export function Investigation({scope, incidentRef, topology}) {
   const path = scope && incidentRef ? `investigation/${scope}/${encodeURIComponent(incidentRef)}` : null;
   const {data, error} = useResource(path);
@@ -335,6 +365,8 @@ export function Investigation({scope, incidentRef, topology}) {
     </Panel>
     {data?.playback && <IncidentPlayback key={path} playback={data.playback} />}
     {data && <DecisionComparison key={path} scope={scope} incidentRef={incidentRef} />}
+    {data && (scope === "fixture" || scope === "simulation") &&
+      <CounterfactualAnalysis key={path} scope={scope} incidentRef={incidentRef} />}
     <Impact selection={selection} topology={topology} />
     {data && <Reviews key={path} selection={selection} decisions={data.decisions} defaultFeed={scope === "live" ? "live" : "replay"} />}
   </div>;
