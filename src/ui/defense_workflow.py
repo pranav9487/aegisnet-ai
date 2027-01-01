@@ -5,17 +5,25 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import random
 from pathlib import Path
 import sqlite3
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from uuid import uuid4
 
+from src.agents.orchestrator import preview_defense
 from src.memory.defense_impact import simulate_impact
 from src.memory.network_graph import NetworkGraph
+from src.ui.defense_confidence import APPROVAL, AUTOMATIC, Confidence, assess_confidence
+from src.ui.event_normalizer import NormalizedAlert, normalize_alert
+from src.ui.incident_evidence import identifier, load_rule_catalog, matching_rules
 from src.ui.recovery_demo import run_recovery_demo
+
+from src.ui.replay import preview_replay, replay_alert
 
 MODES = ("monitor", "assisted", "autonomous")
 ACTIONABLE = {"Mitigation planned", "Would isolate source MAC"}
+SIMULATIONS = frozenset({"ARP_POISON_MITM", "TCP_SESSION_HIJACK"})
 
 
 class Stage(TypedDict):
@@ -40,17 +48,50 @@ class WorkflowRun(TypedDict):
     actions: list[str]
     stages: list[Stage]
     plan_signature: str | None
+    confidence: NotRequired[Confidence]
 
 
 class WorkflowConflict(ValueError):
     """The requested approval cannot advance this run."""
 
 
+def simulation(attack_class: str) -> tuple[NormalizedAlert, dict]:
+    """Evaluate the existing decoded observation without sending traffic."""
+    from src.sensor.observation_replay import SCENARIOS, replay
+
+    engine = SCENARIOS[attack_class][0]
+    raw = next(row for row in replay(engine, True, random.Random(42)) if row["detection_engine"] == engine)
+    raw["alert_id"] = f"DEMO-{attack_class}"
+    return normalize_alert(raw), preview_defense(raw)
+
+
+def saved_observation(scope: str, ref: str) -> tuple[NormalizedAlert, dict]:
+    if scope == "fixture":
+        alert = replay_alert(ref)
+        return alert, preview_replay(alert)
+    if scope == "simulation" and ref in SIMULATIONS:
+        return simulation(ref)
+    raise ValueError("Unknown saved observation.")
+
+
+def start_saved_run(ref: str, mode: str, scenario: str | None, *,
+                    rules: Path, topology: Path) -> WorkflowRun:
+    """Prepare a saved workflow through the shared decision pipeline."""
+    scope = "simulation" if ref in SIMULATIONS else "fixture"
+    alert, preview = saved_observation(scope, ref)
+    return start_run(
+        scope=scope, ref=ref, mode=mode, scenario=scenario, alert=alert,
+        alert_id=alert.get("incident_id") or identifier(alert["raw_payload"].get("alert_id")) or ref,
+        preview=preview, rules=matching_rules(alert, load_rule_catalog(rules)),
+        topology=NetworkGraph(topology), events=[],
+    )
+
+
 def add_stage(run: WorkflowRun, name: str, outcome: str, detail: str) -> None:
     run["stages"].append({"name": name, "outcome": outcome, "detail": detail})
 
 
-def start_run(*, scope: str, ref: str, mode: str, scenario: str | None, alert: dict,
+def start_run(*, scope: str, ref: str, mode: str, scenario: str | None, alert: NormalizedAlert,
               alert_id: str, rules: list[dict], preview: dict | None,
               topology: NetworkGraph, events: list[dict]) -> WorkflowRun:
     run: WorkflowRun = {
@@ -85,28 +126,36 @@ def start_run(*, scope: str, ref: str, mode: str, scenario: str | None, alert: d
             impact = simulate_impact(topology, preview)
             run["impact"] = asdict(impact)
             add_stage(run, "Digital twin", impact.verdict, impact.reason)
-            # Bind approval to the structured proposal and its modeled impact.
-            plan = {key: value for key, value in preview.items() if key != "dry_run"}
-            run["plan_signature"] = sha256(json.dumps([plan, run["impact"]], sort_keys=True).encode()).hexdigest()
         elif status == "Isolation denied":
             run["status"] = "Blocked"
 
-    if run["impact"] and run["impact"]["verdict"] == "Blocked":
+    impact = run["impact"]
+    confidence = assess_confidence(alert, rules, validated=impact is not None, impact=impact)
+    run["confidence"] = confidence
+    score = confidence["score"]
+    add_stage(run, "Confidence scoring", confidence["band"], f"{score}/100 · Evidence score")
+    if impact and preview:
+        # Bind approval to both the exact checked proposal and the reviewed evidence.
+        plan = {key: value for key, value in preview.items() if key != "dry_run"}
+        reviewed = [plan, impact, confidence, rules]
+        run["plan_signature"] = sha256(json.dumps(reviewed, sort_keys=True).encode()).hexdigest()
+
+    if run["status"] == "Blocked" or impact and impact["verdict"] == "Blocked":
         run["status"] = "Blocked"
-        add_stage(run, "Authorization", "Blocked", "The modeled impact prohibits this response.")
-    elif mode == "monitor":
+        add_stage(run, "Authorization", "Blocked", "The policy or modeled impact prohibits this response.")
+    elif mode == "monitor" or scope == "live":
         add_stage(run, "Authorization", "Monitor Only", "Recorded for investigation.")
-    elif not run["impact"]:
-        if run["status"] != "Blocked":
-            run["status"] = "No eligible response"
+    elif not impact:
+        run["status"] = "No eligible response"
         add_stage(run, "Authorization", "Stopped", "No validated response is eligible.")
-    elif mode == "assisted" or run["impact"]["verdict"] != "Low impact":
+    elif score < APPROVAL:
+        run["status"] = confidence["band"]
+        add_stage(run, "Authorization", "Simulation withheld", f"The evidence score is below {APPROVAL}.")
+    elif mode == "assisted" or score < AUTOMATIC or impact["verdict"] != "Low impact":
         run["status"] = "Awaiting approval"
-        detail = ("The digital twin requires operator review." if mode == "autonomous"
-                  else "Approve this specific simulated response to continue.")
-        add_stage(run, "Authorization", "Awaiting approval", detail)
+        add_stage(run, "Authorization", "Awaiting approval", "Approve this specific simulated response to continue.")
     else:
-        add_stage(run, "Authorization", "Automatic", "The validated plan has low modeled impact.")
+        add_stage(run, "Authorization", "Automatic", f"The score meets {AUTOMATIC} and modeled impact is low.")
         finish_simulation(run)
     return run
 

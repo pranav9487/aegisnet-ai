@@ -38,6 +38,7 @@ from src.ui.correlation_view import render_correlation
 from src.ui.decision_comparison_view import render_decision_comparison
 from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
+from src.ui.defense_workflow_view import render_defense_workflow
 from src.ui.evaluation_view import render_evaluation
 from src.ui.event_normalizer import METRICS, observation_node, read_alert, tail_records
 from src.ui.failure_history_view import render_failure_history
@@ -393,6 +394,7 @@ with st.sidebar:
     st.markdown("[Adaptive Anomaly Detection](#adaptive-anomaly-detection)")
     st.markdown("[Multi-Stage Incident Correlation](#incident-correlation)")
     st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
+    st.markdown("[Defense Workflow](#defense-workflow)")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
     st.markdown("[Failure History](#failure-history)")
     st.markdown("[Tunnel health](#tunnel-health)")
@@ -677,6 +679,7 @@ def render_feed() -> None:
 
 
 render_feed()
+render_defense_workflow(WORKFLOWS_PATH, _REPO_ROOT / "data/raw_rules", TOPOLOGY_PATH, CLASS_LABELS)
 render_ablation(ABLATION_REPORT_PATH, CLASS_LABELS)
 new_recovery_run = render_recovery_demo()
 render_failure_history(FAILURE_HISTORY_PATH, new_recovery_run)

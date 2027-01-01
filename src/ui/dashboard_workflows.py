@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 import json
-import random
 from secrets import token_urlsafe
 import sqlite3
 from threading import Lock
@@ -14,7 +13,6 @@ import time
 from flask import Blueprint, abort, current_app, jsonify, request, send_file
 from jsonschema import ValidationError
 
-from src.agents.orchestrator import preview_defense
 from src.enforcer.defenses import DEFENSE_CLASSES
 from src.memory.decision_reviews import NOTE_LIMIT, VERDICTS, export_evidence, load_reviews, save_review
 from src.memory.defense_impact import simulate_impact
@@ -29,10 +27,10 @@ from src.ui.correlation_view import guided_replay
 from src.ui.decision_comparison import compare_decisions
 from src.ui.decision_review_view import decisions_for
 from src.ui.defense_workflow import (
-    MODES, WorkflowConflict, decide_run, public_run, recent_runs, save_run, start_run,
+    MODES, SIMULATIONS, WorkflowConflict, decide_run, public_run, recent_runs, save_run, saved_observation, start_run, start_saved_run,
 )
 from src.ui.evaluation_center import evaluation_history, run_evaluation
-from src.ui.event_normalizer import feed_records, normalize_alert, read_alert
+from src.ui.event_normalizer import feed_records, read_alert
 from src.ui.incident_correlation import correlate
 from src.ui.live_topology import DockerTopologyCache, topology_snapshot
 from src.ui.decision_comparison import knowledge_path
@@ -41,7 +39,7 @@ from src.ui.incident_evidence import identifier, incident_event, load_rule_catal
 from src.ui.incident_playback import build_playback
 from src.ui.incident_reports import FORMATS, build_report, render_report
 from src.ui.recovery_demo import DEMO_POLICY_ID, SCENARIOS, run_recovery_demo
-from src.ui.replay import REPLAY_CLASSES, preview_replay, replay_alert
+from src.ui.replay import REPLAY_CLASSES, preview_replay
 from src.agents.providers import metrics as provider_metrics
 from src.ui.security_analytics import WINDOWS, load_analytics
 from src.ui.security_history import WINDOWS as HISTORY_WINDOWS, benchmark_trends, incident_trends
@@ -53,7 +51,6 @@ MAX_ALERTS = 100
 LOCAL_UI_ORIGINS = {
     f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (5173, 4173)
 }
-SIMULATIONS = {"ARP_POISON_MITM", "TCP_SESSION_HIJACK"}
 
 
 def feed_alert(offset: int, record: dict):
@@ -66,25 +63,11 @@ def feed_alert(offset: int, record: dict):
     return identifier(raw.get("alert_id")) or f"LOG-{offset}", event
 
 
-def simulation(attack_class: str):
-    """Evaluate the existing decoded observations in memory."""
-    from src.sensor.observation_replay import SCENARIOS as INPUTS, replay
-
-    engine = INPUTS[attack_class][0]
-    raw = next(row for row in replay(engine, True, random.Random(42)) if row["detection_engine"] == engine)
-    raw["alert_id"] = f"DEMO-{attack_class}"
-    event = normalize_alert(raw)
-    return event, preview_defense(raw)
-
-
 def investigation(scope: str, ref: str, *, include_preview: bool = True):
     events = []
     replay_mode = scope != "live"
-    if scope == "fixture" and ref in REPLAY_CLASSES:
-        alert = replay_alert(ref)
-        preview = preview_replay(alert)
-    elif scope == "simulation" and ref in SIMULATIONS:
-        alert, preview = simulation(ref)
+    if (scope == "fixture" and ref in REPLAY_CLASSES) or (scope == "simulation" and ref in SIMULATIONS):
+        alert, preview = saved_observation(scope, ref)
     elif scope == "live" and identifier(ref):
         alert = None
         for offset, record in feed_records(current_app.config["EVENTS"]):
@@ -189,11 +172,14 @@ def create_workflows() -> Blueprint:
         raise error
 
     def evaluate_workflow(scope: str, ref: str, mode: str, scenario: str | None):
-        alert, preview, events, rules, _ = investigation(scope, ref, include_preview=scope != "live")
-        alert_id = (alert.get("incident_id") or identifier(alert["raw_payload"].get("alert_id")) or ref)
+        config = current_app.config
+        if (scope == "fixture" and ref in REPLAY_CLASSES) or (scope == "simulation" and ref in SIMULATIONS):
+            return start_saved_run(ref, mode, scenario, rules=config["RULES"], topology=config["TOPOLOGY"])
+        alert, preview, events, rules, _ = investigation(scope, ref, include_preview=False)
+        alert_id = identifier(alert["raw_payload"].get("alert_id")) or ref
         return start_run(scope=scope, ref=ref, mode=mode, scenario=scenario, alert=alert,
                          alert_id=alert_id, rules=rules, preview=preview,
-                         topology=NetworkGraph(current_app.config["TOPOLOGY"]), events=events)
+                         topology=NetworkGraph(config["TOPOLOGY"]), events=events)
 
     @api.get("/defense-workflows")
     def workflow_history():
