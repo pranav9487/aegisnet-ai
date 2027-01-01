@@ -35,6 +35,7 @@ from src.ui.ablation_view import render_ablation
 from src.ui.adaptive_view import render_adaptive
 from src.ui.analytics_view import render_analytics
 from src.ui.correlation_view import render_correlation
+from src.ui.counterfactual_view import render_counterfactual
 from src.ui.decision_comparison_view import render_decision_comparison
 from src.ui.decision_review_view import render_decision_review
 from src.ui.defense_impact_view import render_defense_impact
@@ -394,6 +395,8 @@ with st.sidebar:
     st.markdown("[Adaptive Anomaly Detection](#adaptive-anomaly-detection)")
     st.markdown("[Multi-Stage Incident Correlation](#incident-correlation)")
     st.markdown("[Defense Impact Simulator](#defense-impact-simulator)")
+    if replay_enabled:
+        st.markdown("[Counterfactual AI Decision Analysis](#counterfactual-ai-decision-analysis)")
     st.markdown("[Defense Workflow](#defense-workflow)")
     st.markdown("[Recovery and rollback demo](#recovery-and-rollback-demo)")
     st.markdown("[Failure History](#failure-history)")
@@ -544,6 +547,9 @@ def render_incident(feed: dict, alerts: list[dict], replay_enabled: bool) -> Non
     render_playback(build_playback(report, load_topology().get("nodes", [])))
     render_decision_comparison(alert, {"replay": "fixture", "simulated": "simulation"}.get(report_origin, "live"),
                                events, CLASS_LABELS)
+    if replay_enabled:
+        render_counterfactual("fixture" if report_origin == "replay" else "simulation",
+                              alert["attack_class"], TOPOLOGY_PATH)
     render_decision_review(REVIEWS_PATH, replay_enabled, CLASS_LABELS, alert, preview, events, rules)
 
     if not preview and not replay_enabled and alert["attack_class"] not in DEFENSE_CLASSES:

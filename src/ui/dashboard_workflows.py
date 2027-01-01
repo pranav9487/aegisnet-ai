@@ -24,6 +24,7 @@ from src.sensor.packet_engine import MAC_FLOOD_THRESHOLD, UDP_RATE_THRESHOLD
 from src.ui.ablation_view import load_ablation_report
 from src.ui.adaptive_view import comparison, example_windows, read_snapshot
 from src.ui.correlation_view import guided_replay
+from src.ui.counterfactual import compare_responses
 from src.ui.decision_comparison import compare_decisions
 from src.ui.decision_review_view import decisions_for
 from src.ui.defense_workflow import (
@@ -416,6 +417,12 @@ def create_workflows() -> Blueprint:
             abort(400, description="Confirm the request to run LLM triage.")
         alert, _, events, _, _ = investigation(scope, ref, include_preview=False)
         return jsonify(compare_decisions(alert, scope, events, run_llm=run_llm))
+
+    @api.get("/counterfactual/<scope>/<ref>")
+    def counterfactual(scope: str, ref: str):
+        if not ((scope == "fixture" and ref in REPLAY_CLASSES) or (scope == "simulation" and ref in SIMULATIONS)):
+            abort(404, description="Choose a saved detector observation.")
+        return jsonify(compare_responses(scope, ref, NetworkGraph(current_app.config["TOPOLOGY"])))
 
     @api.get("/impact")
     def impact():

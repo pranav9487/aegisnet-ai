@@ -1807,3 +1807,21 @@ Both dashboards show 80/100 for the saved attributed device and 53/100 for unatt
 ```
 
 Browser checks in React and Streamlit showed `red-attacker` changing from **80/100** to **67/100** with **Simulated response** displayed. **Unattributed activity** stayed at **53/100** for the saved MAC and UDP flood cases. Both dashboards also loaded Recorded lab alerts. Linked verification, wrong-target and simulated probe rejection, and rollback behavior were tested with saved event records.
+
+### Counterfactual AI Decision Analysis
+
+- [x] Compare a shared baseline, the current dry-run proposal, and fixed alternative responses on saved incidents in React and Streamlit.
+
+**Expected Output**
+
+Both dashboards display modeled response effects, a side-by-side service-path table, and a rejected protected-client example. The saved UDP incident shows the current and tighter caps with the same modeled path effect. The saved DNS incident reports a missing reply path and gives no intervention preference. Tests confirm the comparison is read-only. The offline Python suite and React production build pass.
+
+**Actual Output**
+
+```text
+29 passed, 1 warning in 3.00s (counterfactual and impact tests)
+333 passed, 2 deselected, 12 warnings in 23.12s (offline suite)
+✓ built in 851ms (React production build)
+```
+
+Both browsers displayed the UDP caps of 50 and 25 packets/s per configured source and rejected client isolation before projection. Both showed **Review** and **Client reply path is absent from the model** for DNS. The service-path comparison opened in both dashboards. The Python sources also compiled locally with Python 3.11.
